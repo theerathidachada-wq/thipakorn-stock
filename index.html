@@ -261,9 +261,14 @@
             <label class="block text-xs font-medium text-slate-600 mb-1">เลขที่เอกสารเบิกวัสดุ</label>
             <input id="outDocNo" type="text" required class="glass-input w-full px-3 py-2 rounded-xl text-xs font-mono" />
           </div>
-          <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">เลือกสินค้า</label>
-            <select id="outProduct" required class="glass-input w-full px-3 py-2 rounded-xl text-xs"></select>
+          <div class="relative">
+            <label class="block text-xs font-medium text-slate-600 mb-1">เลือกสินค้า (พิมพ์ค้นหาได้)</label>
+            <input type="hidden" id="outProduct" required />
+            <div class="relative">
+              <input id="outProductSearch" type="text" autocomplete="off" placeholder="พิมพ์ชื่อสินค้า หรือรหัส SKU..." class="glass-input w-full pl-3 pr-8 py-2 rounded-xl text-xs" />
+              <button type="button" id="btnClearOutProd" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-xs">✕</button>
+            </div>
+            <div id="outProductDropdown" class="hidden absolute z-30 left-0 right-0 mt-1 liquid-card rounded-xl shadow-xl max-h-60 overflow-y-auto divide-y divide-sky-100/70"></div>
           </div>
 
           <div>
@@ -331,9 +336,14 @@
             <label class="block text-xs font-medium text-slate-600 mb-1">วันที่รับเข้า</label>
             <input id="inDate" type="date" required class="glass-input w-full px-3 py-2 rounded-xl text-xs" />
           </div>
-          <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">เลือกสินค้า</label>
-            <select id="inProduct" required class="glass-input w-full px-3 py-2 rounded-xl text-xs"></select>
+          <div class="relative">
+            <label class="block text-xs font-medium text-slate-600 mb-1">เลือกสินค้า (พิมพ์ค้นหาได้)</label>
+            <input type="hidden" id="inProduct" required />
+            <div class="relative">
+              <input id="inProductSearch" type="text" autocomplete="off" placeholder="พิมพ์ชื่อสินค้า หรือรหัส SKU..." class="glass-input w-full pl-3 pr-8 py-2 rounded-xl text-xs" />
+              <button type="button" id="btnClearInProd" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-xs">✕</button>
+            </div>
+            <div id="inProductDropdown" class="hidden absolute z-30 left-0 right-0 mt-1 liquid-card rounded-xl shadow-xl max-h-60 overflow-y-auto divide-y divide-sky-100/70"></div>
           </div>
           <div>
             <label class="block text-xs font-medium text-slate-600 mb-1">ราคาซื้อต่อหน่วย (บาท)</label>
@@ -829,16 +839,58 @@
       }).join('');
     }
 
+    function selectProductFor(mode, prodId) {
+      const p = state.products.find(x => x.id === prodId);
+      if (!p) return;
+      if (mode === 'out') {
+        document.getElementById('outProduct').value = p.id;
+        document.getElementById('outProductSearch').value = `${p.name} (คงเหลือ: ${p.stock} ${p.unit})`;
+        document.getElementById('outProductDropdown').classList.add('hidden');
+        updateStockOutPreview();
+      } else {
+        document.getElementById('inProduct').value = p.id;
+        document.getElementById('inProductSearch').value = `${p.name} (คงเหลือ: ${p.stock} ${p.unit})`;
+        document.getElementById('inProductDropdown').classList.add('hidden');
+        document.getElementById('inPrice').dataset.touched = '';
+        updateStockInPreview();
+      }
+    }
+
+    function renderProductCombobox(mode, query = '') {
+      const dd = document.getElementById(mode === 'out' ? 'outProductDropdown' : 'inProductDropdown');
+      const q = query.trim().toLowerCase();
+      const matched = state.products.filter(p =>
+        !q || p.name.toLowerCase().includes(q) || (p.sku && p.sku !== '-' && p.sku.toLowerCase().includes(q)) || (p.category && p.category.toLowerCase().includes(q))
+      ).slice(0, 60);
+      if (matched.length === 0) {
+        dd.innerHTML = '<div class="px-3 py-3 text-xs text-slate-400 text-center">ไม่พบสินค้าที่ค้นหา</div>';
+      } else {
+        dd.innerHTML = matched.map(p => {
+          const low = isLowStock(p);
+          return `
+            <button type="button" onclick="selectProductFor('${mode}', '${p.id}')" class="w-full text-left px-3 py-2 hover:bg-sky-50/90 transition-colors flex items-center justify-between gap-2 text-xs">
+              <div class="min-w-0">
+                <div class="font-medium text-slate-800 truncate">${escapeHtml(p.name)}</div>
+                <div class="text-[10px] text-slate-400">${escapeHtml(p.sku || '-')} • ${escapeHtml(p.category || '')}</div>
+              </div>
+              <span class="shrink-0 text-[11px] font-semibold ${low ? 'text-rose-500' : 'text-sky-700'}">${p.stock} ${escapeHtml(p.unit)}</span>
+            </button>
+          `;
+        }).join('');
+      }
+    }
+
     function renderDropdowns() {
-      const prodOpts = state.products.map(p => `<option value="${p.id}">${escapeHtml(p.name)} (คงเหลือ: ${p.stock} ${escapeHtml(p.unit)})</option>`).join('');
-      const outSel = document.getElementById('outProduct');
-      const inSel = document.getElementById('inProduct');
-      const prevOut = outSel.value;
-      const prevIn = inSel.value;
-      outSel.innerHTML = prodOpts;
-      inSel.innerHTML = prodOpts;
-      if (prevOut && state.products.some(p => p.id === prevOut)) outSel.value = prevOut;
-      if (prevIn && state.products.some(p => p.id === prevIn)) inSel.value = prevIn;
+      const outHidden = document.getElementById('outProduct');
+      const inHidden = document.getElementById('inProduct');
+      if (state.products.length > 0) {
+        const outP = state.products.find(p => p.id === outHidden.value) || state.products[0];
+        const inP = state.products.find(p => p.id === inHidden.value) || state.products[0];
+        outHidden.value = outP.id;
+        document.getElementById('outProductSearch').value = `${outP.name} (คงเหลือ: ${outP.stock} ${outP.unit})`;
+        inHidden.value = inP.id;
+        document.getElementById('inProductSearch').value = `${inP.name} (คงเหลือ: ${inP.stock} ${inP.unit})`;
+      }
 
       const empOpts = state.employees.map(e => `<option value="${escapeHtml(e.display)}" data-team="${escapeHtml(e.team)}">${escapeHtml(e.display)}</option>`).join('');
       document.getElementById('outRequester').innerHTML = empOpts;
@@ -1078,14 +1130,39 @@
       document.getElementById('histSearch').addEventListener('input', renderHistory);
       document.getElementById('histTypeFilter').addEventListener('change', renderHistory);
 
-      document.getElementById('outProduct').addEventListener('change', updateStockOutPreview);
+      // Searchable Product Comboboxes (Stock-Out & Stock-In)
+      ['out', 'in'].forEach(mode => {
+        const inp = document.getElementById(mode === 'out' ? 'outProductSearch' : 'inProductSearch');
+        const dd = document.getElementById(mode === 'out' ? 'outProductDropdown' : 'inProductDropdown');
+        const clr = document.getElementById(mode === 'out' ? 'btnClearOutProd' : 'btnClearInProd');
+        inp.addEventListener('focus', () => {
+          inp.select();
+          renderProductCombobox(mode, '');
+          dd.classList.remove('hidden');
+        });
+        inp.addEventListener('input', () => {
+          renderProductCombobox(mode, inp.value);
+          dd.classList.remove('hidden');
+        });
+        clr.addEventListener('click', () => {
+          inp.value = '';
+          document.getElementById(mode === 'out' ? 'outProduct' : 'inProduct').value = '';
+          renderProductCombobox(mode, '');
+          dd.classList.remove('hidden');
+          inp.focus();
+        });
+      });
+      document.addEventListener('click', (e) => {
+        if (!e.target.closest('#outProductSearch') && !e.target.closest('#outProductDropdown') && !e.target.closest('#btnClearOutProd')) {
+          document.getElementById('outProductDropdown').classList.add('hidden');
+        }
+        if (!e.target.closest('#inProductSearch') && !e.target.closest('#inProductDropdown') && !e.target.closest('#btnClearInProd')) {
+          document.getElementById('inProductDropdown').classList.add('hidden');
+        }
+      });
+
       document.getElementById('outIssuedQty').addEventListener('input', updateStockOutPreview);
       document.getElementById('outRequester').addEventListener('change', syncTeamFromRequester);
-
-      document.getElementById('inProduct').addEventListener('change', () => {
-        document.getElementById('inPrice').dataset.touched = '';
-        updateStockInPreview();
-      });
       document.getElementById('inPrice').addEventListener('input', (e) => { e.target.dataset.touched = '1'; updateStockInPreview(); });
       document.getElementById('inQty').addEventListener('input', updateStockInPreview);
       document.getElementById('inOtherCost').addEventListener('input', updateStockInPreview);
