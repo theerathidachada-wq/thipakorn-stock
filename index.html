@@ -1,0 +1,1309 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ธิพากร สต๊อกสินค้า | ระบบจัดการคลังวัสดุ & ความเคลื่อนไหว</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Thai:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Noto Sans Thai', 'Inter', sans-serif;
+      background: linear-gradient(145deg, #f3f9ff 0%, #e6f2ff 50%, #eef6ff 100%);
+      color: #0f172a;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+    .ambient-orb {
+      position: fixed;
+      border-radius: 9999px;
+      filter: blur(95px);
+      z-index: -1;
+      pointer-events: none;
+      opacity: 0.45;
+    }
+    .orb-1 { width: 420px; height: 420px; background: #bae6fd; top: -120px; left: -100px; }
+    .orb-2 { width: 380px; height: 380px; background: #bfdbfe; bottom: -100px; right: -80px; }
+
+    .liquid-card {
+      background: linear-gradient(145deg, rgba(255, 255, 255, 0.88), rgba(244, 249, 255, 0.72));
+      backdrop-filter: blur(18px) saturate(160%);
+      -webkit-backdrop-filter: blur(18px) saturate(160%);
+      border: 1px solid rgba(255, 255, 255, 0.95);
+      box-shadow:
+        0 8px 24px -8px rgba(37, 99, 235, 0.08),
+        inset 0 1px 1px rgba(255, 255, 255, 0.95);
+    }
+
+    .liquid-btn {
+      position: relative;
+      overflow: hidden;
+      background: linear-gradient(135deg, rgba(255, 255, 255, 0.86), rgba(224, 242, 254, 0.55));
+      backdrop-filter: blur(16px) saturate(180%);
+      -webkit-backdrop-filter: blur(16px) saturate(180%);
+      border: 1px solid rgba(255, 255, 255, 0.92);
+      box-shadow:
+        0 4px 14px -4px rgba(56, 189, 248, 0.20),
+        inset 0 1.5px 1px rgba(255, 255, 255, 0.95);
+      transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease;
+    }
+    .liquid-btn:hover {
+      transform: translateY(-1px);
+      box-shadow:
+        0 8px 20px -4px rgba(56, 189, 248, 0.30),
+        inset 0 1.5px 1px rgba(255, 255, 255, 1);
+    }
+    .liquid-btn:active { transform: translateY(0) scale(0.98); }
+
+    .liquid-btn-primary {
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.92), rgba(37, 99, 235, 0.88));
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.55);
+      box-shadow:
+        0 6px 18px -4px rgba(37, 99, 235, 0.35),
+        inset 0 1.5px 1px rgba(255, 255, 255, 0.65);
+    }
+
+    .liquid-btn-active {
+      background: linear-gradient(135deg, rgba(125, 211, 252, 0.55), rgba(56, 189, 248, 0.38));
+      border-color: rgba(56, 189, 248, 0.85);
+      color: #0369a1;
+      font-weight: 600;
+      box-shadow:
+        0 6px 16px -4px rgba(56, 189, 248, 0.32),
+        inset 0 1px 1px rgba(255, 255, 255, 0.95);
+    }
+
+    .glass-input {
+      background: rgba(255, 255, 255, 0.82);
+      border: 1px solid rgba(186, 230, 253, 0.85);
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    .glass-input:focus {
+      outline: none;
+      border-color: #38bdf8;
+      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.18);
+      background: #ffffff;
+    }
+
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #fff !important; }
+    }
+  </style>
+</head>
+<body class="antialiased">
+  <div class="ambient-orb orb-1"></div>
+  <div class="ambient-orb orb-2"></div>
+
+  <div class="max-w-6xl mx-auto px-3 sm:px-6 py-4 pb-24 space-y-4">
+    <!-- Top Header Bar -->
+    <header class="flex flex-wrap items-center justify-between gap-3 no-print">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-sky-400 to-sky-500 flex items-center justify-center text-white shadow-md shadow-sky-400/30">
+          <i data-lucide="boxes" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 class="text-base sm:text-lg font-bold text-slate-800 leading-tight">คลัง ธิพากร</h1>
+            <span id="syncStatusPill" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-sky-100/90 text-sky-700 border border-sky-200/80">
+              <span id="syncStatusDot" class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
+              <span id="syncStatusText">โหมดทดลอง (Demo)</span>
+            </span>
+          </div>
+          <p class="text-[11px] sm:text-xs text-slate-500 mt-0.5">ระบบจัดการสต๊อกสินค้า &amp; รายงานความเคลื่อนไหว • ธิพากร</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <span id="roleBadge" class="hidden sm:inline-flex items-center px-3 py-1.5 rounded-full text-xs font-medium bg-white/80 text-slate-600 border border-white shadow-sm">
+          โหมดผู้ใช้งาน (User)
+        </span>
+        <button type="button" id="btnAdminAccess" class="liquid-btn px-4 py-1.5 rounded-full text-xs font-semibold text-slate-700 flex items-center gap-1.5">
+          <i id="adminLockIcon" data-lucide="shield-check" class="w-3.5 h-3.5 text-sky-600"></i>
+          <span id="adminBtnLabel">เข้าสู่ระบบหลังบ้าน</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Navigation Pills Row -->
+    <nav class="flex flex-wrap items-center gap-2 no-print" id="mainNav">
+      <button type="button" data-tab="dashboard" class="nav-tab liquid-btn liquid-btn-active px-4 py-2 rounded-full text-xs flex items-center gap-1.5">
+        <i data-lucide="layout-grid" class="w-3.5 h-3.5"></i> ภาพรวมสต๊อก
+      </button>
+      <button type="button" data-tab="stockout" class="nav-tab liquid-btn px-4 py-2 rounded-full text-xs text-slate-700 flex items-center gap-1.5">
+        <i data-lucide="arrow-up-right" class="w-3.5 h-3.5"></i> เบิกวัสดุออก
+      </button>
+      <button type="button" data-tab="stockin" class="nav-tab liquid-btn px-4 py-2 rounded-full text-xs text-slate-700 flex items-center gap-1.5">
+        <i data-lucide="arrow-down-left" class="w-3.5 h-3.5"></i> รับสินค้าเข้า
+      </button>
+      <button type="button" data-tab="history" class="nav-tab liquid-btn px-4 py-2 rounded-full text-xs text-slate-700 flex items-center gap-1.5">
+        <i data-lucide="history" class="w-3.5 h-3.5"></i> ความเคลื่อนไหว
+      </button>
+    </nav>
+
+    <!-- TAB 1: DASHBOARD (Matching Reference Screenshot) -->
+    <section id="tab-dashboard" class="tab-panel space-y-4">
+      <!-- 4 Compact KPI Cards -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div class="liquid-card rounded-2xl p-4">
+          <div class="flex items-center justify-between text-xs text-slate-500 mb-1">
+            <span>รายการสินค้าทั้งหมด</span>
+            <i data-lucide="box" class="w-4 h-4 text-sky-500"></i>
+          </div>
+          <div id="kpiTotalSku" class="text-xl sm:text-2xl font-bold text-slate-800">0</div>
+          <div class="text-[11px] text-sky-600 mt-1">จากชีต 📦 ชื่อสินค้า</div>
+        </div>
+        <div class="liquid-card rounded-2xl p-4">
+          <div class="flex items-center justify-between text-xs text-slate-500 mb-1">
+            <span>ควรเติมทันที</span>
+            <i data-lucide="alert-triangle" class="w-4 h-4 text-rose-500"></i>
+          </div>
+          <div id="kpiLowStock" class="text-xl sm:text-2xl font-bold text-rose-500">0</div>
+          <div class="text-[11px] text-rose-500 mt-1">ต่ำกว่าจำนวนขั้นต่ำ</div>
+        </div>
+        <div class="liquid-card rounded-2xl p-4">
+          <div class="flex items-center justify-between text-xs text-slate-500 mb-1">
+            <span>รายการเบิกออก</span>
+            <i data-lucide="log-out" class="w-4 h-4 text-sky-600"></i>
+          </div>
+          <div id="kpiOutCount" class="text-xl sm:text-2xl font-bold text-slate-800">0</div>
+          <div class="text-[11px] text-slate-500 mt-1">💰 Transaction ขาย</div>
+        </div>
+        <div class="liquid-card rounded-2xl p-4">
+          <div class="flex items-center justify-between text-xs text-slate-500 mb-1">
+            <span>มูลค่าสต๊อกคงเหลือ</span>
+            <i data-lucide="wallet" class="w-4 h-4 text-emerald-500"></i>
+          </div>
+          <div id="kpiTotalValue" class="text-xl sm:text-2xl font-bold text-emerald-600">฿0</div>
+          <div class="text-[11px] text-slate-500 mt-1">คำนวณจากราคาซื้อ</div>
+        </div>
+      </div>
+
+      <!-- Middle Row: Grouped Bar Chart (Left 2/3) + Low Stock Alerts (Right 1/3) -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div class="liquid-card rounded-2xl p-4 sm:p-5 lg:col-span-2">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-xs sm:text-sm font-bold text-slate-800">สรุปการเบิก-รับวัสดุแยกตามรายการหลัก</h2>
+            <span class="text-[11px] font-medium text-sky-600">อัปเดตอัตโนมัติ</span>
+          </div>
+          <div class="relative h-60">
+            <canvas id="stockCompareChart"></canvas>
+          </div>
+        </div>
+
+        <div class="liquid-card rounded-2xl p-4 sm:p-5 flex flex-col">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-xs sm:text-sm font-bold text-slate-800 flex items-center gap-1.5">
+              <i data-lucide="bell" class="w-4 h-4 text-rose-500"></i> แจ้งเตือนสต๊อกต่ำ
+            </h2>
+            <span class="text-[11px] text-sky-600 font-medium">📊 รายงานสินค้าคงเหลือ</span>
+          </div>
+          <div id="lowStockList" class="space-y-2 overflow-y-auto max-h-60 pr-1"></div>
+        </div>
+      </div>
+
+      <!-- Bottom Full-Width Card: ฐานข้อมูลสินค้าคงเหลือ -->
+      <div class="liquid-card rounded-2xl p-4 sm:p-5 space-y-3">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <h2 class="text-sm font-bold text-slate-800">ฐานข้อมูลสินค้าคงเหลือ</h2>
+          <div class="flex items-center gap-2">
+            <input id="invSearch" type="text" placeholder="ค้นหารหัสหรือชื่อสินค้า..." class="glass-input px-3.5 py-1.5 rounded-full text-xs w-full sm:w-64" />
+            <button type="button" id="btnSyncSheet" class="liquid-btn px-3.5 py-1.5 rounded-full text-xs font-semibold text-sky-800 flex items-center gap-1.5 shrink-0">
+              <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> ซิงค์ชีต
+            </button>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="text-slate-500 border-b border-sky-100">
+                <th class="py-2.5 px-3 font-medium">รหัสสินค้า</th>
+                <th class="py-2.5 px-3 font-medium">ชื่อสินค้า</th>
+                <th class="py-2.5 px-3 font-medium text-right">คงเหลือ</th>
+                <th class="py-2.5 px-3 font-medium">หน่วย</th>
+                <th class="py-2.5 px-3 font-medium text-right">ขั้นต่ำ</th>
+                <th class="py-2.5 px-3 font-medium text-right">ราคาซื้อ</th>
+                <th class="py-2.5 px-3 font-medium">สถานะ</th>
+                <th id="thAdminEdit" class="py-2.5 px-3 font-medium text-center hidden">จัดการ</th>
+              </tr>
+            </thead>
+            <tbody id="inventoryTableBody" class="divide-y divide-sky-100/70"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: STOCK OUT (💰 Transaction ขาย) -->
+    <section id="tab-stockout" class="tab-panel hidden">
+      <div class="liquid-card rounded-2xl p-5 sm:p-6 max-w-4xl mx-auto">
+        <div class="flex items-center justify-between mb-4 pb-3 border-b border-sky-100">
+          <div>
+            <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
+              <span class="p-2 rounded-xl bg-sky-100 text-sky-600"><i data-lucide="arrow-up-right" class="w-4 h-4"></i></span>
+              บันทึกเบิกวัสดุออก (ลงชีต 💰 Transaction ขาย)
+            </h2>
+            <p class="text-xs text-slate-500 mt-0.5">ตัดสต๊อกอัตโนมัติและสร้างเลขที่ใบเบิกวัสดุพร้อมพิมพ์</p>
+          </div>
+        </div>
+
+        <form id="formStockOut" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">วันที่เบิก</label>
+            <input id="outDate" type="date" required class="glass-input w-full px-3 py-2 rounded-xl text-xs" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">เลขที่เอกสารเบิกวัสดุ</label>
+            <input id="outDocNo" type="text" required class="glass-input w-full px-3 py-2 rounded-xl text-xs font-mono" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">เลือกสินค้า</label>
+            <select id="outProduct" required class="glass-input w-full px-3 py-2 rounded-xl text-xs"></select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">รหัสสินค้า / คงเหลือปัจจุบัน</label>
+            <input id="outStockInfo" type="text" readonly class="glass-input w-full px-3 py-2 rounded-xl text-xs bg-sky-50/70 text-slate-600" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">จำนวนที่แจ้งเบิก</label>
+            <input id="outReqQty" type="number" min="0.01" step="any" required class="glass-input w-full px-3 py-2 rounded-xl text-xs" placeholder="0" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">จำนวนที่จ่ายออกจริง</label>
+            <input id="outIssuedQty" type="number" min="0.01" step="any" required class="glass-input w-full px-3 py-2 rounded-xl text-xs" placeholder="0" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">สำหรับใช้ที่ (โครงการ/หน้างาน)</label>
+            <input id="outLocation" type="text" required class="glass-input w-full px-3 py-2 rounded-xl text-xs" placeholder="เช่น บ้านพักอาศัย แปลง A1" />
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-medium text-slate-600 mb-1">วัตถุประสงค์การนำไปใช้</label>
+            <input id="outPurpose" type="text" required class="glass-input w-full px-3 py-2 rounded-xl text-xs" placeholder="เช่น งานก่อ-ฉาบ ผนังชั้น 1" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">ผู้แจ้งเบิก (ข้อมูลพนักงาน)</label>
+            <select id="outRequester" required class="glass-input w-full px-3 py-2 rounded-xl text-xs"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">ทีม</label>
+            <input id="outTeam" type="text" required class="glass-input w-full px-3 py-2 rounded-xl text-xs" placeholder="ระบุทีม" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">ผู้สั่งจ่ายวัสดุ</label>
+            <select id="outApprover" required class="glass-input w-full px-3 py-2 rounded-xl text-xs"></select>
+          </div>
+
+          <div class="sm:col-span-2 lg:col-span-3 flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-sky-100">
+            <div class="text-xs text-slate-600">
+              ต้นทุนสินค้ารวม: <span id="outTotalCostPreview" class="font-bold text-sky-700 text-sm">฿0.00</span>
+            </div>
+            <button type="submit" class="liquid-btn-primary liquid-btn px-5 py-2 rounded-full text-xs font-semibold flex items-center gap-1.5">
+              <i data-lucide="save" class="w-4 h-4"></i> บันทึกการเบิกจ่ายวัสดุ
+            </button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- TAB 3: STOCK IN (💸 Transaction ซื้อ) -->
+    <section id="tab-stockin" class="tab-panel hidden">
+      <div class="liquid-card rounded-2xl p-5 sm:p-6 max-w-3xl mx-auto">
+        <div class="flex items-center justify-between mb-4 pb-3 border-b border-sky-100">
+          <div>
+            <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
+              <span class="p-2 rounded-xl bg-sky-100 text-cyan-600"><i data-lucide="arrow-down-left" class="w-4 h-4"></i></span>
+              บันทึกรับสินค้าเข้า (ลงชีต 💸 Transaction ซื้อ)
+            </h2>
+            <p class="text-xs text-slate-500 mt-0.5">เพิ่มจำนวนสต๊อกสินค้าและคำนวณต้นทุนรวมอัตโนมัติ</p>
+          </div>
+        </div>
+
+        <form id="formStockIn" class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">วันที่รับเข้า</label>
+            <input id="inDate" type="date" required class="glass-input w-full px-3 py-2 rounded-xl text-xs" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">เลือกสินค้า</label>
+            <select id="inProduct" required class="glass-input w-full px-3 py-2 rounded-xl text-xs"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">ราคาซื้อต่อหน่วย (บาท)</label>
+            <input id="inPrice" type="number" min="0" step="any" required class="glass-input w-full px-3 py-2 rounded-xl text-xs" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">จำนวนที่ซื้อ / รับเข้า</label>
+            <input id="inQty" type="number" min="0.01" step="any" required class="glass-input w-full px-3 py-2 rounded-xl text-xs" placeholder="0" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">ต้นทุนอื่นๆ (ค่าขนส่ง ฯลฯ)</label>
+            <input id="inOtherCost" type="number" min="0" step="any" value="0" class="glass-input w-full px-3 py-2 rounded-xl text-xs" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">หมายเหตุ</label>
+            <input id="inNote" type="text" class="glass-input w-full px-3 py-2 rounded-xl text-xs" placeholder="เช่น ใบกำกับภาษี / ร้านค้า" />
+          </div>
+
+          <div class="sm:col-span-2 flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-sky-100">
+            <div class="text-xs text-slate-600">
+              มูลค่ารับเข้ารวม: <span id="inTotalValuePreview" class="font-bold text-sky-700 text-sm">฿0.00</span>
+            </div>
+            <button type="submit" class="liquid-btn-primary liquid-btn px-5 py-2 rounded-full text-xs font-semibold flex items-center gap-1.5">
+              <i data-lucide="plus-circle" class="w-4 h-4"></i> บันทึกรับเข้าสต๊อก
+            </button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- TAB 4: MOVEMENT HISTORY -->
+    <section id="tab-history" class="tab-panel hidden space-y-3.5">
+      <div class="liquid-card rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+        <div class="flex flex-wrap items-center gap-2">
+          <input id="histSearch" type="text" placeholder="ค้นหาสินค้า, เอกสาร, ผู้เบิก..." class="glass-input px-3.5 py-1.5 rounded-full text-xs w-full sm:w-64" />
+          <select id="histTypeFilter" class="glass-input px-3.5 py-1.5 rounded-full text-xs">
+            <option value="">ทั้งหมด (รับเข้า &amp; เบิกออก)</option>
+            <option value="OUT">เบิกวัสดุออก (OUT)</option>
+            <option value="IN">รับสินค้าเข้า (IN)</option>
+          </select>
+        </div>
+        <button type="button" id="btnExportCsv" class="liquid-btn px-4 py-1.5 rounded-full text-xs font-semibold text-sky-800 flex items-center gap-1.5">
+          <i data-lucide="download" class="w-3.5 h-3.5"></i> ส่งออก CSV
+        </button>
+      </div>
+
+      <div class="liquid-card rounded-2xl overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="bg-sky-50/80 text-slate-600 border-b border-sky-100">
+                <th class="py-3 px-4 font-medium">วันที่</th>
+                <th class="py-3 px-3 font-medium">ประเภท</th>
+                <th class="py-3 px-3 font-medium">เลขที่เอกสาร / หมายเหตุ</th>
+                <th class="py-3 px-3 font-medium">สินค้า</th>
+                <th class="py-3 px-3 font-medium text-right">จำนวน</th>
+                <th class="py-3 px-3 font-medium text-right">มูลค่า</th>
+                <th class="py-3 px-3 font-medium">ผู้ทำรายการ / ทีม</th>
+                <th class="py-3 px-4 font-medium text-center">ใบเบิก</th>
+              </tr>
+            </thead>
+            <tbody id="historyTableBody" class="divide-y divide-sky-100/70"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 5: ADMIN BACKEND -->
+    <section id="tab-admin" class="tab-panel hidden space-y-4">
+      <div class="liquid-card rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 border-l-4 border-l-sky-500">
+        <div class="flex items-center gap-3">
+          <div class="p-2 rounded-xl bg-sky-100 text-sky-700"><i data-lucide="shield-check" class="w-5 h-5"></i></div>
+          <div>
+            <h2 class="text-sm font-bold text-slate-800">ระบบจัดการหลังบ้าน (Creator / Admin Mode)</h2>
+            <p class="text-xs text-slate-500">จัดการฐานข้อมูลสินค้า พนักงาน ตั้งค่า Google Sheet &amp; Gemini API</p>
+          </div>
+        </div>
+        <button type="button" id="btnLockAdmin" class="liquid-btn px-4 py-1.5 rounded-full text-xs font-semibold text-rose-600 flex items-center gap-1.5">
+          <i data-lucide="log-out" class="w-3.5 h-3.5"></i> ออกจากโหมดหลังบ้าน
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="liquid-card rounded-2xl p-5 space-y-3">
+          <h3 class="text-xs sm:text-sm font-bold text-slate-800 flex items-center gap-2">
+            <i data-lucide="settings" class="w-4 h-4 text-sky-600"></i> ตั้งค่าการเชื่อมต่อและความปลอดภัย
+          </h3>
+          <form id="formAdminConfig" class="space-y-3">
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">Google Apps Script Web App URL</label>
+              <input id="cfgScriptUrl" type="url" class="glass-input w-full px-3 py-2 rounded-xl text-xs font-mono" placeholder="https://script.google.com/macros/s/.../exec" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">Google AI Studio Gemini API Key</label>
+              <input id="cfgGeminiKey" type="password" class="glass-input w-full px-3 py-2 rounded-xl text-xs font-mono" placeholder="AIzaSy..." />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">เปลี่ยนรหัส PIN ผู้ดูแลระบบ (เริ่มต้น: 1234)</label>
+              <input id="cfgAdminPin" type="password" maxlength="8" class="glass-input w-full px-3 py-2 rounded-xl text-xs" placeholder="ใส่รหัส PIN ใหม่หากต้องการเปลี่ยน" />
+            </div>
+            <button type="submit" class="liquid-btn-primary liquid-btn w-full py-2 rounded-full text-xs font-semibold">
+              บันทึกการตั้งค่าหลังบ้าน
+            </button>
+          </form>
+        </div>
+
+        <div class="liquid-card rounded-2xl p-5 space-y-3">
+          <h3 class="text-xs sm:text-sm font-bold text-slate-800 flex items-center gap-2">
+            <i data-lucide="plus-square" class="w-4 h-4 text-sky-600"></i> เพิ่ม / แก้ไขข้อมูลสินค้า (📦 ชื่อสินค้า)
+          </h3>
+          <form id="formAdminProduct" class="grid grid-cols-2 gap-2.5">
+            <input type="hidden" id="admProdOriginal" />
+            <div class="col-span-2">
+              <label class="block text-xs font-medium text-slate-600 mb-1">ชื่อสินค้า</label>
+              <input id="admProdName" type="text" required class="glass-input w-full px-3 py-1.5 rounded-xl text-xs" placeholder="เช่น ปูนเขียว : TPI 197" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">หมวดหมู่</label>
+              <input id="admProdCat" type="text" required class="glass-input w-full px-3 py-1.5 rounded-xl text-xs" placeholder="เช่น หมวดปูน" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">รหัสสินค้า (SKU)</label>
+              <input id="admProdSku" type="text" class="glass-input w-full px-3 py-1.5 rounded-xl text-xs" placeholder="เช่น CP015/A" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">ราคาซื้อ (บาท)</label>
+              <input id="admProdBuy" type="number" min="0" step="any" required class="glass-input w-full px-3 py-1.5 rounded-xl text-xs" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">หน่วยนับ</label>
+              <input id="admProdUnit" type="text" required class="glass-input w-full px-3 py-1.5 rounded-xl text-xs" placeholder="เช่น ลูก, เส้น, ม้วน" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">จำนวนขั้นต่ำ</label>
+              <input id="admProdMin" type="number" min="0" step="any" required class="glass-input w-full px-3 py-1.5 rounded-xl text-xs" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">ยอดคงเหลือ</label>
+              <input id="admProdStock" type="number" min="0" step="any" required class="glass-input w-full px-3 py-1.5 rounded-xl text-xs" />
+            </div>
+            <div class="col-span-2 flex gap-2 pt-1">
+              <button type="submit" class="liquid-btn-primary liquid-btn flex-1 py-2 rounded-full text-xs font-semibold">บันทึกสินค้า</button>
+              <button type="button" id="btnCancelEditProd" class="liquid-btn px-4 py-2 rounded-full text-xs text-slate-600 hidden">ยกเลิก</button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="liquid-card rounded-2xl p-5 space-y-3">
+          <h3 class="text-xs sm:text-sm font-bold text-slate-800 flex items-center gap-2">
+            <i data-lucide="users" class="w-4 h-4 text-sky-600"></i> เพิ่มรายชื่อพนักงาน (ข้อมูลพนักงาน)
+          </h3>
+          <form id="formAdminEmp" class="grid grid-cols-2 gap-2">
+            <input id="empNick" type="text" required placeholder="ชื่อเล่น (เช่น โอ๊ต)" class="glass-input px-3 py-1.5 rounded-xl text-xs" />
+            <input id="empFirst" type="text" required placeholder="ชื่อจริง" class="glass-input px-3 py-1.5 rounded-xl text-xs" />
+            <input id="empLast" type="text" placeholder="นามสกุล" class="glass-input px-3 py-1.5 rounded-xl text-xs" />
+            <input id="empTeam" type="text" required placeholder="ทีม (เช่น คลังสินค้า)" class="glass-input px-3 py-1.5 rounded-xl text-xs" />
+            <button type="submit" class="liquid-btn-primary liquid-btn col-span-2 py-2 rounded-full text-xs font-semibold">เพิ่มพนักงาน</button>
+          </form>
+          <div id="adminEmpList" class="max-h-40 overflow-y-auto space-y-1.5 pt-1 text-xs"></div>
+        </div>
+
+        <div class="liquid-card rounded-2xl p-5 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs sm:text-sm font-bold text-slate-800 flex items-center gap-2">
+              <i data-lucide="shield-alert" class="w-4 h-4 text-sky-600"></i> บันทึกความปลอดภัย (Audit Log)
+            </h3>
+            <button type="button" id="btnResetDemo" class="text-xs text-rose-600 hover:underline">รีเซ็ตข้อมูลจำลอง</button>
+          </div>
+          <div id="auditLogList" class="max-h-52 overflow-y-auto space-y-1.5 text-xs text-slate-600"></div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Floating Gemini AI Assistant Button -->
+  <button type="button" id="btnOpenGemini" class="no-print fixed bottom-5 right-5 z-40 liquid-btn-primary liquid-btn px-4 py-2.5 rounded-full flex items-center gap-2 shadow-xl">
+    <i data-lucide="sparkles" class="w-4 h-4"></i>
+    <span class="text-xs font-semibold">ผู้ช่วย Gemini AI</span>
+  </button>
+
+  <!-- Gemini AI Assistant Drawer Modal -->
+  <div id="geminiModal" class="hidden fixed inset-0 z-50 bg-slate-900/30 backdrop-blur-sm flex items-end sm:items-center justify-end sm:p-5 no-print">
+    <div class="liquid-card w-full sm:w-[400px] h-[78vh] sm:h-[540px] rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden">
+      <div class="px-5 py-3.5 bg-gradient-to-r from-sky-500 to-blue-600 text-white flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <i data-lucide="sparkles" class="w-4 h-4"></i>
+          <div>
+            <h3 class="text-xs sm:text-sm font-bold">Gemini AI ผู้ช่วยแก้ปัญหา</h3>
+            <p class="text-[10px] text-sky-100" id="geminiModeBadge">โหมดวิเคราะห์อัจฉริยะ</p>
+          </div>
+        </div>
+        <button type="button" id="btnCloseGemini" class="p-1 rounded-lg hover:bg-white/20"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div id="geminiChatLog" class="flex-1 p-4 overflow-y-auto space-y-2.5 text-xs"></div>
+      <form id="formGeminiChat" class="p-3 border-t border-white/60 flex gap-2 bg-white/60">
+        <input id="geminiPromptInput" type="text" placeholder="พิมพ์ปัญหาหรือข้อผิดพลาดที่พบ..." class="glass-input flex-1 px-3.5 py-2 rounded-full text-xs" required />
+        <button type="submit" class="liquid-btn-primary liquid-btn px-4 py-2 rounded-full text-xs font-medium">ส่ง</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Admin PIN Modal -->
+  <div id="pinModal" class="hidden fixed inset-0 z-50 bg-slate-900/35 backdrop-blur-sm flex items-center justify-center p-4 no-print">
+    <div class="liquid-card w-full max-w-sm rounded-3xl p-6 space-y-4 text-center">
+      <div class="w-11 h-11 rounded-2xl bg-sky-100 text-sky-600 flex items-center justify-center mx-auto">
+        <i data-lucide="lock" class="w-5 h-5"></i>
+      </div>
+      <div>
+        <h3 class="text-base font-bold text-slate-800">เข้าสู่ระบบหลังบ้าน</h3>
+        <p class="text-xs text-slate-500 mt-1">กรุณากรอกรหัส PIN ของผู้สร้างระบบ (ค่าเริ่มต้น: 1234)</p>
+      </div>
+      <form id="formPin" class="space-y-3">
+        <input id="pinInput" type="password" maxlength="8" required class="glass-input w-full px-4 py-2 rounded-full text-center text-base tracking-widest font-bold" placeholder="••••" />
+        <div id="pinError" class="text-xs text-rose-600 hidden">รหัส PIN ไม่ถูกต้อง กรุณาลองใหม่</div>
+        <div class="flex gap-2">
+          <button type="button" id="btnCancelPin" class="liquid-btn flex-1 py-2 rounded-full text-xs text-slate-600">ยกเลิก</button>
+          <button type="submit" class="liquid-btn-primary liquid-btn flex-1 py-2 rounded-full text-xs font-semibold">ยืนยัน</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Printable Requisition Slip Modal -->
+  <div id="slipModal" class="hidden fixed inset-0 z-50 bg-slate-900/35 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-xl rounded-2xl p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b pb-3 no-print">
+        <h3 class="font-bold text-sm text-slate-800">แบบฟอร์มเบิกวัสดุ (ปริ้นท์ใบเบิกสินค้า/วัสดุ)</h3>
+        <div class="flex gap-2">
+          <button type="button" onclick="window.print()" class="liquid-btn-primary liquid-btn px-3.5 py-1.5 rounded-full text-xs font-medium">พิมพ์ใบเบิก</button>
+          <button type="button" id="btnCloseSlip" class="liquid-btn px-3.5 py-1.5 rounded-full text-xs text-slate-600">ปิด</button>
+        </div>
+      </div>
+      <div id="slipContent" class="text-xs space-y-3 text-slate-800"></div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toastBox" class="fixed top-20 right-4 z-50 space-y-2 max-w-sm no-print"></div>
+
+  <script>
+    const DEFAULT_PRODUCTS = [
+      { id: 'P1', category: 'หมวดเหล็ก', name: 'เหล็กกลม : SR-24 9 mm. x 10 m. มอก.', sku: '60163880', buyPrice: 118.5, unit: 'เส้น', minQty: 20, stock: 45 },
+      { id: 'P2', category: 'หมวดเหล็ก', name: 'เหล็กกลม : SR-24 6 mm. x 10 m.', sku: '60163879', buyPrice: 53, unit: 'เส้น', minQty: 20, stock: 60 },
+      { id: 'P3', category: 'หมวดปูน', name: 'ปูนเขียว : TPI 197', sku: '-', buyPrice: 125, unit: 'ลูก', minQty: 30, stock: 22 },
+      { id: 'P4', category: 'หมวดปูน', name: 'ปูนแดง : TPI 229', sku: '-', buyPrice: 150, unit: 'ลูก', minQty: 20, stock: 35 },
+      { id: 'P5', category: 'หมวดปูน', name: 'ลูกดิ่งเหลือง : ปูนฉาบผิวบางสกิมโค้ท', sku: 'CP015/A', buyPrice: 250, unit: 'ลูก', minQty: 10, stock: 18 },
+      { id: 'P6', category: 'หมวดเหล็ก', name: 'ลวดผูกเหล็ก', sku: 'TPK:GK1.2MM-60228199', buyPrice: 72, unit: 'ม้วน', minQty: 10, stock: 14 },
+      { id: 'P7', category: 'หมวดไฟฟ้า', name: 'หลอดไฟปิงปอง 3W', sku: '-', buyPrice: 8, unit: 'หลอด', minQty: 10, stock: 6 },
+      { id: 'P8', category: 'หมวดไฟฟ้า', name: 'หลอดไฟ E14', sku: '-', buyPrice: 75, unit: 'หลอด', minQty: 5, stock: 4 },
+      { id: 'P9', category: 'หมวดไฟฟ้า', name: 'ไฟผนังนอก CARINI XG9483 สีดำ', sku: '-', buyPrice: 490, unit: 'หลอด', minQty: 3, stock: 2 },
+      { id: 'P10', category: 'หมวดอิฐ', name: 'อิฐบล็อก ขนาด 7 cm.', sku: '-', buyPrice: 5.5, unit: 'ก้อน', minQty: 500, stock: 1200 },
+      { id: 'P11', category: 'หมวดเหล็ก', name: 'ไวเมทข้ออ้อย 4 มม 2.50X50', sku: 'IC-3652', buyPrice: 3300, unit: 'ม้วน', minQty: 5, stock: 7 }
+    ];
+
+    const DEFAULT_EMPLOYEES = [
+      { display: 'เปาวลี : ธีรธิดา ใจห้าว', nickname: 'เปาวลี', firstName: 'ธีรธิดา', lastName: 'ใจห้าว', team: 'เจ้าหน้าที่ ธุรการและประสานงาน' },
+      { display: 'ติม : ศักดิ์ชัย สุดแสวง', nickname: 'ติม', firstName: 'ศักดิ์ชัย', lastName: 'สุดแสวง', team: 'โฟร์แมน' },
+      { display: 'โอ๊ต : ชลวัช ขำสดี', nickname: 'โอ๊ต', firstName: 'ชลวัช', lastName: 'ขำสดี', team: 'คลังสินค้า' },
+      { display: 'โกะ : สวามิณี', nickname: 'โกะ', firstName: 'สวามิณี', lastName: '', team: 'ธุรการ' },
+      { display: 'แบงค์ : สุพจน์', nickname: 'แบงค์', firstName: 'สุพจน์', lastName: '', team: 'โฟร์แมน' },
+      { display: 'ทีมช่างโบว์ : งานก่อ - ฉาบ', nickname: 'ทีมช่างโบว์', firstName: 'งานก่อ - ฉาบ', lastName: '', team: 'งานก่อ - ฉาบ' },
+      { display: 'ทีมช่างเทพ : งานโครงสร้าง , ก่อ - ฉาบ', nickname: 'ทีมช่างเทพ', firstName: 'งานโครงสร้าง', lastName: '', team: 'งานโครงสร้าง , ก่อ - ฉาบ' }
+    ];
+
+    const DEFAULT_TRANSACTIONS = [
+      { id: 'TX-1', type: 'IN', date: '2026-12-15', docNo: 'PO-202612-01', productName: 'เหล็กกลม : SR-24 9 mm. x 10 m. มอก.', sku: '60163880', qty: 50, unit: 'เส้น', unitCost: 118.5, totalValue: 5925, actor: 'โอ๊ต', team: 'คลังสินค้า', location: 'คลังกลาง', note: 'รับเข้าสต๊อกประจำสัปดาห์' },
+      { id: 'TX-2', type: 'OUT', date: '2026-12-15', docNo: 'REQ-202612-001', productName: 'เหล็กกลม : SR-24 9 mm. x 10 m. มอก.', sku: '60163880', qty: 5, reqQty: 5, unit: 'เส้น', unitCost: 118.5, totalValue: 592.5, remaining: 45, actor: 'ติม : ศักดิ์ชัย สุดแสวง', team: 'โฟร์แมน', approver: 'โอ๊ต : ชลวัช ขำสดี', location: 'แปลง A1', note: 'งานโครงสร้าง' },
+      { id: 'TX-3', type: 'OUT', date: '2026-12-15', docNo: 'REQ-202612-002', productName: 'ปูนเขียว : TPI 197', sku: '-', qty: 8, reqQty: 8, unit: 'ลูก', unitCost: 125, totalValue: 1000, remaining: 22, actor: 'ทีมช่างโบว์ : งานก่อ - ฉาบ', team: 'งานก่อ - ฉาบ', approver: 'โอ๊ต : ชลวัช ขำสดี', location: 'แปลง A2', note: 'งานก่อผนัง' },
+      { id: 'TX-4', type: 'OUT', date: '2026-12-15', docNo: 'REQ-202612-003', productName: 'หลอดไฟปิงปอง 3W', sku: '-', qty: 4, reqQty: 4, unit: 'หลอด', unitCost: 8, totalValue: 32, remaining: 6, actor: 'แบงค์ : สุพจน์', team: 'โฟร์แมน', approver: 'โอ๊ต : ชลวัช ขำสดี', location: 'สโตร์หน้างาน', note: 'ไฟส่องสว่าง' },
+      { id: 'TX-5', type: 'OUT', date: '2026-12-15', docNo: 'REQ-202612-004', productName: 'หลอดไฟ E14', sku: '-', qty: 1, reqQty: 1, unit: 'หลอด', unitCost: 75, totalValue: 75, remaining: 4, actor: 'แบงค์ : สุพจน์', team: 'โฟร์แมน', approver: 'โอ๊ต : ชลวัช ขำสดี', location: 'บ้านตัวอย่าง', note: 'เปลี่ยนหลอดไฟ' }
+    ];
+
+    const STORAGE_KEY = 'thipakorn_stock_v2';
+    let state = {
+      products: JSON.parse(JSON.stringify(DEFAULT_PRODUCTS)),
+      employees: JSON.parse(JSON.stringify(DEFAULT_EMPLOYEES)),
+      transactions: JSON.parse(JSON.stringify(DEFAULT_TRANSACTIONS)),
+      auditLogs: ['[ระบบ] เริ่มต้นระบบจัดการสต๊อกสินค้า ธิพากร'],
+      config: { scriptUrl: '', geminiKey: '', adminPin: '1234' },
+      isAdmin: false,
+      lastError: ''
+    };
+
+    let compareChart = null;
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          products: state.products,
+          employees: state.employees,
+          transactions: state.transactions,
+          auditLogs: state.auditLogs.slice(0, 60),
+          config: state.config
+        }));
+      } catch (e) {}
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed.products) state.products = parsed.products;
+          if (parsed.employees) state.employees = parsed.employees;
+          if (parsed.transactions) state.transactions = parsed.transactions;
+          if (parsed.auditLogs) state.auditLogs = parsed.auditLogs;
+          if (parsed.config) state.config = { ...state.config, ...parsed.config };
+        }
+      } catch (e) {}
+    }
+
+    function addAudit(msg) {
+      const time = new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
+      state.auditLogs.unshift(`[${time}] ${msg}`);
+      saveState();
+      renderAdminLists();
+    }
+
+    function showToast(msg, type = 'success', errorContext = '') {
+      const box = document.getElementById('toastBox');
+      const el = document.createElement('div');
+      const isErr = type === 'error';
+      el.className = `liquid-card rounded-2xl p-3.5 shadow-lg border-l-4 ${isErr ? 'border-l-rose-500' : 'border-l-sky-500'} flex flex-col gap-2 text-xs`;
+      el.innerHTML = `
+        <div class="flex items-start justify-between gap-2">
+          <span class="font-medium ${isErr ? 'text-rose-700' : 'text-slate-800'}">${msg}</span>
+          <button type="button" class="text-slate-400 hover:text-slate-600" onclick="this.closest('div.liquid-card').remove()">✕</button>
+        </div>
+        ${isErr ? `<button type="button" class="liquid-btn self-start px-2.5 py-1 rounded-full text-[11px] text-sky-700 font-semibold flex items-center gap-1" onclick="askGeminiError('${escapeHtml(errorContext || msg)}')"><i data-lucide="sparkles" class="w-3 h-3"></i> ให้ Gemini ช่วยแก้ไข</button>` : ''}
+      `;
+      box.appendChild(el);
+      if (window.lucide) lucide.createIcons();
+      if (isErr) state.lastError = errorContext || msg;
+      setTimeout(() => { if (el.parentNode) el.remove(); }, 6000);
+    }
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+
+    function isLowStock(item) {
+      return Number(item.stock) < Number(item.minQty);
+    }
+
+    function switchTab(tabId) {
+      if (tabId === 'admin' && !state.isAdmin) {
+        document.getElementById('pinModal').classList.remove('hidden');
+        document.getElementById('pinInput').value = '';
+        document.getElementById('pinError').classList.add('hidden');
+        return;
+      }
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+      const target = document.getElementById(`tab-${tabId}`);
+      if (target) target.classList.remove('hidden');
+
+      document.querySelectorAll('.nav-tab').forEach(btn => {
+        btn.classList.remove('liquid-btn-active');
+        if (btn.dataset.tab === tabId) btn.classList.add('liquid-btn-active');
+      });
+      renderAll();
+    }
+
+    function renderAll() {
+      renderDashboard();
+      renderInventory();
+      renderDropdowns();
+      renderHistory();
+      renderAdminLists();
+      updateSyncBadge();
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function updateSyncBadge() {
+      const dot = document.getElementById('syncStatusDot');
+      const txt = document.getElementById('syncStatusText');
+      if (state.config.scriptUrl) {
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400';
+        txt.textContent = 'เชื่อมต่อ Google Sheet แล้ว';
+      } else {
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-400';
+        txt.textContent = 'โหมดทดลอง (Demo)';
+      }
+      document.getElementById('roleBadge').textContent = state.isAdmin ? 'โหมดผู้สร้าง (Admin)' : 'โหมดผู้ใช้งาน (User)';
+      document.getElementById('geminiModeBadge').textContent = state.config.geminiKey ? 'เชื่อมต่อ Gemini API จริงแล้ว' : 'โหมดวิเคราะห์อัตโนมัติ (ใส่ API Key ในหลังบ้านได้)';
+    }
+
+    function renderDashboard() {
+      const totalSku = state.products.length;
+      const totalVal = state.products.reduce((s, p) => s + (Number(p.stock) * Number(p.buyPrice || 0)), 0);
+      const lowItems = state.products.filter(isLowStock);
+      const outCount = state.transactions.filter(t => t.type === 'OUT').length;
+
+      document.getElementById('kpiTotalSku').textContent = totalSku.toLocaleString();
+      document.getElementById('kpiLowStock').textContent = lowItems.length.toLocaleString();
+      document.getElementById('kpiOutCount').textContent = outCount.toLocaleString();
+      document.getElementById('kpiTotalValue').textContent = '฿' + totalVal.toLocaleString('th-TH', { maximumFractionDigits: 0 });
+
+      // Right card: แจ้งเตือนสต๊อกต่ำ
+      const listEl = document.getElementById('lowStockList');
+      if (lowItems.length === 0) {
+        listEl.innerHTML = '<div class="text-xs text-slate-500 text-center py-8">สต๊อกทุกรายการอยู่ในเกณฑ์ปกติ</div>';
+      } else {
+        listEl.innerHTML = lowItems.map(p => `
+          <div class="px-3.5 py-2.5 rounded-xl bg-rose-50/90 border border-rose-100 flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="text-xs font-bold text-slate-800 truncate">${escapeHtml(p.name)}</div>
+              <div class="text-[11px] text-rose-500 mt-0.5">คงเหลือ ${p.stock} / ขั้นต่ำ ${p.minQty} ${escapeHtml(p.unit)}</div>
+            </div>
+            <span class="text-[10px] font-semibold px-2.5 py-1 rounded-full bg-white text-rose-500 border border-rose-100 shrink-0">ควรเติมทันที</span>
+          </div>
+        `).join('');
+      }
+
+      // Left card: Grouped Bar Chart (คงเหลือปัจจุบัน vs จำนวนขั้นต่ำ)
+      const chartItems = state.products.slice(0, 6);
+      const labels = chartItems.map(p => p.name.length > 16 ? p.name.slice(0, 16) + '...' : p.name);
+      const stockData = chartItems.map(p => Number(p.stock || 0));
+      const minData = chartItems.map(p => Number(p.minQty || 0));
+
+      const ctx = document.getElementById('stockCompareChart').getContext('2d');
+      if (compareChart) compareChart.destroy();
+      compareChart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [
+            {
+              label: 'คงเหลือปัจจุบัน',
+              data: stockData,
+              backgroundColor: 'rgba(56, 189, 248, 0.85)',
+              borderRadius: 6,
+              barPercentage: 0.72,
+              categoryPercentage: 0.75
+            },
+            {
+              label: 'จำนวนขั้นต่ำ',
+              data: minData,
+              backgroundColor: 'rgba(244, 169, 190, 0.85)',
+              borderRadius: 6,
+              barPercentage: 0.72,
+              categoryPercentage: 0.75
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: {
+              position: 'bottom',
+              labels: { boxWidth: 18, boxHeight: 8, font: { size: 11 } }
+            }
+          },
+          scales: {
+            y: { beginAtZero: true, ticks: { font: { size: 10 } }, grid: { color: 'rgba(148, 163, 184, 0.14)' } },
+            x: { ticks: { font: { size: 10 } }, grid: { color: 'rgba(148, 163, 184, 0.08)' } }
+          }
+        }
+      });
+    }
+
+    function renderInventory() {
+      const q = (document.getElementById('invSearch').value || '').toLowerCase();
+      const filtered = state.products.filter(p => !q || p.name.toLowerCase().includes(q) || (p.sku || '').toLowerCase().includes(q));
+      const thEdit = document.getElementById('thAdminEdit');
+      if (state.isAdmin) thEdit.classList.remove('hidden'); else thEdit.classList.add('hidden');
+
+      const tbody = document.getElementById('inventoryTableBody');
+      if (filtered.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="8" class="py-8 text-center text-slate-500">ไม่พบรายการสินค้าที่ค้นหา</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(p => {
+        const low = isLowStock(p);
+        const statusBadge = low
+          ? '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-rose-100 text-rose-600">ควรเติมทันที</span>'
+          : '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-emerald-100 text-emerald-700">ปกติ</span>';
+        return `
+          <tr class="hover:bg-sky-50/40 transition-colors">
+            <td class="py-3 px-3 font-mono text-sky-600">${escapeHtml(p.sku || '-')}</td>
+            <td class="py-3 px-3 font-medium text-slate-800">${escapeHtml(p.name)}</td>
+            <td class="py-3 px-3 text-right font-bold ${low ? 'text-rose-500' : 'text-slate-800'}">${Number(p.stock).toLocaleString()}</td>
+            <td class="py-3 px-3 text-slate-500">${escapeHtml(p.unit)}</td>
+            <td class="py-3 px-3 text-right text-sky-600">${Number(p.minQty).toLocaleString()}</td>
+            <td class="py-3 px-3 text-right text-slate-700">฿${Number(p.buyPrice || 0).toLocaleString()}</td>
+            <td class="py-3 px-3">${statusBadge}</td>
+            ${state.isAdmin ? `<td class="py-3 px-3 text-center"><button type="button" onclick="editProductAdmin('${p.id}')" class="liquid-btn px-2.5 py-1 rounded-full text-[11px] text-amber-700 font-medium">แก้ไข</button></td>` : ''}
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderDropdowns() {
+      const prodOpts = state.products.map(p => `<option value="${p.id}">${escapeHtml(p.name)} (คงเหลือ: ${p.stock} ${escapeHtml(p.unit)})</option>`).join('');
+      const outSel = document.getElementById('outProduct');
+      const inSel = document.getElementById('inProduct');
+      const prevOut = outSel.value;
+      const prevIn = inSel.value;
+      outSel.innerHTML = prodOpts;
+      inSel.innerHTML = prodOpts;
+      if (prevOut && state.products.some(p => p.id === prevOut)) outSel.value = prevOut;
+      if (prevIn && state.products.some(p => p.id === prevIn)) inSel.value = prevIn;
+
+      const empOpts = state.employees.map(e => `<option value="${escapeHtml(e.display)}" data-team="${escapeHtml(e.team)}">${escapeHtml(e.display)}</option>`).join('');
+      document.getElementById('outRequester').innerHTML = empOpts;
+      document.getElementById('outApprover').innerHTML = empOpts;
+      if (state.employees.length > 2) document.getElementById('outApprover').selectedIndex = 2;
+
+      updateStockOutPreview();
+      updateStockInPreview();
+      syncTeamFromRequester();
+    }
+
+    function syncTeamFromRequester() {
+      const sel = document.getElementById('outRequester');
+      const opt = sel.options[sel.selectedIndex];
+      if (opt) document.getElementById('outTeam').value = opt.dataset.team || '';
+    }
+
+    function updateStockOutPreview() {
+      const p = state.products.find(x => x.id === document.getElementById('outProduct').value);
+      if (!p) return;
+      document.getElementById('outStockInfo').value = `${p.sku || '-'} | คงเหลือ ${p.stock} ${p.unit} (฿${p.buyPrice})`;
+      const qty = Number(document.getElementById('outIssuedQty').value || 0);
+      document.getElementById('outTotalCostPreview').textContent = '฿' + (qty * Number(p.buyPrice || 0)).toLocaleString('th-TH', { minimumFractionDigits: 2 });
+    }
+
+    function updateStockInPreview() {
+      const p = state.products.find(x => x.id === document.getElementById('inProduct').value);
+      if (!p) return;
+      const priceInput = document.getElementById('inPrice');
+      if (!priceInput.dataset.touched) priceInput.value = p.buyPrice || 0;
+      const price = Number(priceInput.value || 0);
+      const qty = Number(document.getElementById('inQty').value || 0);
+      const other = Number(document.getElementById('inOtherCost').value || 0);
+      document.getElementById('inTotalValuePreview').textContent = '฿' + (price * qty + other).toLocaleString('th-TH', { minimumFractionDigits: 2 });
+    }
+
+    function renderHistory() {
+      const q = (document.getElementById('histSearch').value || '').toLowerCase();
+      const tFilter = document.getElementById('histTypeFilter').value;
+      const filtered = state.transactions.filter(tx => {
+        const matchT = !tFilter || tx.type === tFilter;
+        const matchQ = !q || (tx.productName || '').toLowerCase().includes(q) || (tx.docNo || '').toLowerCase().includes(q) || (tx.actor || '').toLowerCase().includes(q);
+        return matchT && matchQ;
+      });
+      const tbody = document.getElementById('historyTableBody');
+      if (filtered.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="8" class="py-8 text-center text-slate-500">ไม่มีรายการความเคลื่อนไหว</td></tr>';
+        return;
+      }
+      tbody.innerHTML = filtered.map(tx => {
+        const isOut = tx.type === 'OUT';
+        const badge = isOut ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800';
+        return `
+          <tr class="hover:bg-sky-50/40">
+            <td class="py-3 px-4 text-slate-600">${escapeHtml(tx.date)}</td>
+            <td class="py-3 px-3"><span class="text-[11px] font-semibold px-2 py-0.5 rounded-full ${badge}">${isOut ? 'เบิกออก' : 'รับเข้า'}</span></td>
+            <td class="py-3 px-3 font-mono text-slate-700">${escapeHtml(tx.docNo || tx.note || '-')}</td>
+            <td class="py-3 px-3 font-medium text-slate-800">${escapeHtml(tx.productName)}</td>
+            <td class="py-3 px-3 text-right font-bold ${isOut ? 'text-rose-600' : 'text-emerald-600'}">${isOut ? '-' : '+'}${tx.qty} ${escapeHtml(tx.unit)}</td>
+            <td class="py-3 px-3 text-right">฿${Number(tx.totalValue || 0).toLocaleString()}</td>
+            <td class="py-3 px-3 text-slate-600">${escapeHtml(tx.actor)} (${escapeHtml(tx.team || '-')})</td>
+            <td class="py-3 px-4 text-center">
+              ${isOut ? `<button type="button" onclick="openSlip('${tx.id}')" class="liquid-btn px-2.5 py-1 rounded-full text-[11px] text-sky-700 font-medium">ใบเบิก</button>` : '-'}
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function openSlip(txId) {
+      const tx = state.transactions.find(t => t.id === txId);
+      if (!tx) return;
+      document.getElementById('slipContent').innerHTML = `
+        <div class="text-center border-b pb-3">
+          <h4 class="text-base font-bold">แบบฟอร์มเบิกวัสดุ / สินค้า (ธิพากร)</h4>
+          <p class="text-xs text-slate-500">เลขที่เอกสาร: ${escapeHtml(tx.docNo)} | วันที่: ${escapeHtml(tx.date)}</p>
+        </div>
+        <div class="grid grid-cols-2 gap-2 text-xs">
+          <div><strong>ผู้แจ้งเบิก:</strong> ${escapeHtml(tx.actor)}</div>
+          <div><strong>ทีม:</strong> ${escapeHtml(tx.team)}</div>
+          <div><strong>สำหรับใช้ที่:</strong> ${escapeHtml(tx.location || '-')}</div>
+          <div><strong>วัตถุประสงค์:</strong> ${escapeHtml(tx.note || '-')}</div>
+        </div>
+        <table class="w-full border text-xs mt-2">
+          <thead class="bg-slate-100">
+            <tr><th class="border p-2 text-left">รายการสินค้า</th><th class="border p-2 text-right">จำนวนเบิก</th><th class="border p-2 text-right">จ่ายจริง</th><th class="border p-2 text-center">หน่วย</th><th class="border p-2 text-right">ต้นทุนรวม</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="border p-2">${escapeHtml(tx.productName)}</td>
+              <td class="border p-2 text-right">${tx.reqQty || tx.qty}</td>
+              <td class="border p-2 text-right">${tx.qty}</td>
+              <td class="border p-2 text-center">${escapeHtml(tx.unit)}</td>
+              <td class="border p-2 text-right">฿${Number(tx.totalValue || 0).toLocaleString()}</td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="grid grid-cols-2 gap-6 pt-6 text-center text-xs">
+          <div>___________________________<br/>ผู้แจ้งเบิก (${escapeHtml(tx.actor)})</div>
+          <div>___________________________<br/>ผู้สั่งจ่ายวัสดุ (${escapeHtml(tx.approver || 'คลังสินค้า')})</div>
+        </div>
+      `;
+      document.getElementById('slipModal').classList.remove('hidden');
+    }
+
+    function renderAdminLists() {
+      document.getElementById('cfgScriptUrl').value = state.config.scriptUrl || '';
+      document.getElementById('cfgGeminiKey').value = state.config.geminiKey || '';
+      document.getElementById('adminEmpList').innerHTML = state.employees.map(e => `
+        <div class="p-2 rounded-xl bg-white/70 border border-white flex justify-between items-center">
+          <span class="font-medium text-slate-700">${escapeHtml(e.display)}</span>
+          <span class="text-[11px] px-2 py-0.5 rounded-full bg-sky-100 text-sky-700">${escapeHtml(e.team)}</span>
+        </div>
+      `).join('');
+      document.getElementById('auditLogList').innerHTML = state.auditLogs.map(l => `<div class="p-2 rounded-lg bg-white/60 border border-white">${escapeHtml(l)}</div>`).join('');
+    }
+
+    function editProductAdmin(prodId) {
+      const p = state.products.find(x => x.id === prodId);
+      if (!p) return;
+      switchTab('admin');
+      document.getElementById('admProdOriginal').value = p.name;
+      document.getElementById('admProdName').value = p.name;
+      document.getElementById('admProdCat').value = p.category;
+      document.getElementById('admProdSku').value = p.sku === '-' ? '' : (p.sku || '');
+      document.getElementById('admProdBuy').value = p.buyPrice;
+      document.getElementById('admProdUnit').value = p.unit;
+      document.getElementById('admProdMin').value = p.minQty;
+      document.getElementById('admProdStock').value = p.stock;
+      document.getElementById('btnCancelEditProd').classList.remove('hidden');
+    }
+
+    async function syncToAppsScript(action, data) {
+      if (!state.config.scriptUrl) return { skipped: true };
+      try {
+        const res = await fetch(state.config.scriptUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action, data })
+        });
+        return await res.json();
+      } catch (err) {
+        showToast('ไม่สามารถส่งข้อมูลไป Google Sheet ได้', 'error', 'Apps Script Sync Error: ' + err.message);
+        return { status: 'error', message: err.message };
+      }
+    }
+
+    async function pullFromAppsScript() {
+      if (!state.config.scriptUrl) {
+        showToast('กรุณาใส่ Google Apps Script URL ในระบบหลังบ้านก่อนซิงค์', 'error', 'ยังไม่ได้ตั้งค่า Apps Script URL');
+        return;
+      }
+      try {
+        showToast('กำลังซิงค์ข้อมูลจาก Google Sheet...');
+        const res = await fetch(state.config.scriptUrl + '?action=getAll');
+        const json = await res.json();
+        if (json.status === 'ok' && Array.isArray(json.products)) {
+          if (json.products.length > 0) {
+            state.products = json.products.map((p, idx) => ({ ...p, id: 'GS-' + idx, stock: state.products[idx]?.stock ?? 10 }));
+          }
+          if (Array.isArray(json.employees) && json.employees.length > 0) state.employees = json.employees;
+          saveState();
+          renderAll();
+          addAudit('ซิงค์ข้อมูลจาก Google Sheet สำเร็จ');
+          showToast('ซิงค์ข้อมูลจาก Google Sheet สำเร็จ!');
+        } else {
+          throw new Error(json.message || 'รูปแบบข้อมูลไม่ถูกต้อง');
+        }
+      } catch (err) {
+        showToast('ซิงค์ข้อมูลไม่สำเร็จ: ' + err.message, 'error', 'Google Sheet Pull Error: ' + err.message);
+      }
+    }
+
+    function appendGeminiMsg(sender, text) {
+      const log = document.getElementById('geminiChatLog');
+      const div = document.createElement('div');
+      const isUser = sender === 'user';
+      div.className = `flex ${isUser ? 'justify-end' : 'justify-start'}`;
+      div.innerHTML = `<div class="${isUser ? 'bg-sky-600 text-white' : 'bg-white/90 text-slate-800 border border-white'} max-w-[85%] px-3.5 py-2.5 rounded-2xl shadow-sm whitespace-pre-wrap leading-relaxed text-xs">${escapeHtml(text)}</div>`;
+      log.appendChild(div);
+      log.scrollTop = log.scrollHeight;
+    }
+
+    function askGeminiError(errText) {
+      document.getElementById('geminiModal').classList.remove('hidden');
+      document.getElementById('geminiPromptInput').value = `พบข้อผิดพลาด: ${errText} ช่วยแนะนำวิธีแก้ไขหน่อย`;
+      handleGeminiQuery(`พบข้อผิดพลาด: ${errText} ช่วยแนะนำวิธีแก้ไขหน่อย`);
+    }
+
+    async function handleGeminiQuery(promptText) {
+      appendGeminiMsg('user', promptText);
+      const apiKey = state.config.geminiKey;
+      if (!apiKey) {
+        let reply = 'ตอนนี้ยังไม่ได้ใส่ Gemini API Key ในระบบหลังบ้าน ระบบจึงตอบด้วยตัวช่วยวิเคราะห์เบื้องต้นครับ:\n\n';
+        if (promptText.includes('สต๊อกไม่พอ') || promptText.includes('เบิกเกิน')) {
+          reply += '• สาเหตุ: จำนวนที่ต้องการจ่ายออกมากกว่ายอดคงเหลือในคลัง\n• วิธีแก้: ลดจำนวนเบิก หรือไปที่แท็บ "รับสินค้าเข้า" เพื่อเติมสต๊อกก่อนครับ';
+        } else if (promptText.includes('Apps Script') || promptText.includes('Google Sheet')) {
+          reply += '• สาเหตุ: URL ของ Google Apps Script ยังไม่ถูกต้อง หรือยังไม่ได้ตั้งค่าสิทธิ์ "Anyone" ตอน Deploy\n• วิธีแก้: เปิด Google Sheet > Extensions > Apps Script > Deploy > Web app แล้วเลือก Who has access: Anyone จากนั้นนำ URL มาวางในระบบหลังบ้านครับ';
+        } else {
+          reply += '• คุณสามารถใช้งานหน้าภาพรวม เบิกวัสดุออก และรับสินค้าเข้าได้ทันที\n• หากต้องการให้ Gemini AI ตอบแบบเรียลไทม์ ให้ใส่ API Key จาก Google AI Studio ในเมนู "เข้าสู่ระบบหลังบ้าน" (PIN: 1234) ครับ';
+        }
+        appendGeminiMsg('ai', reply);
+        return;
+      }
+
+      try {
+        const sysContext = `คุณคือผู้ช่วยอัจฉริยะระบบสต๊อกสินค้า ธิพากร (Google Sheet ID: 1vPP5piKt7Y9W4_ynBe6aryytydNvejC3briXqE5oRY4) ปัจจุบันมีสินค้า ${state.products.length} รายการ และข้อผิดพลาดล่าสุดคือ "${state.lastError}". ตอบเป็นภาษาไทย กระชับ ชัดเจน และให้ขั้นตอนแก้ไขที่ทำตามได้ทันที`;
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ role: 'user', parts: [{ text: sysContext + '\n\nคำถามผู้ใช้: ' + promptText }] }]
+          })
+        });
+        const data = await res.json();
+        const ans = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (ans) appendGeminiMsg('ai', ans);
+        else appendGeminiMsg('ai', 'ไม่สามารถรับคำตอบจาก Gemini API ได้ กรุณาตรวจสอบ API Key ในระบบหลังบ้าน');
+      } catch (err) {
+        appendGeminiMsg('ai', 'เกิดข้อผิดพลาดในการเชื่อมต่อ Gemini API: ' + err.message);
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      loadState();
+      const today = new Date().toISOString().slice(0, 10);
+      document.getElementById('outDate').value = today;
+      document.getElementById('inDate').value = today;
+      document.getElementById('outDocNo').value = 'REQ-' + today.replace(/-/g, '').slice(2) + '-' + String(state.transactions.length + 1).padStart(3, '0');
+
+      document.querySelectorAll('.nav-tab').forEach(btn => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+      });
+
+      document.getElementById('invSearch').addEventListener('input', renderInventory);
+      document.getElementById('histSearch').addEventListener('input', renderHistory);
+      document.getElementById('histTypeFilter').addEventListener('change', renderHistory);
+
+      document.getElementById('outProduct').addEventListener('change', updateStockOutPreview);
+      document.getElementById('outIssuedQty').addEventListener('input', updateStockOutPreview);
+      document.getElementById('outRequester').addEventListener('change', syncTeamFromRequester);
+
+      document.getElementById('inProduct').addEventListener('change', () => {
+        document.getElementById('inPrice').dataset.touched = '';
+        updateStockInPreview();
+      });
+      document.getElementById('inPrice').addEventListener('input', (e) => { e.target.dataset.touched = '1'; updateStockInPreview(); });
+      document.getElementById('inQty').addEventListener('input', updateStockInPreview);
+      document.getElementById('inOtherCost').addEventListener('input', updateStockInPreview);
+
+      document.getElementById('formStockOut').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const p = state.products.find(x => x.id === document.getElementById('outProduct').value);
+        const reqQty = Number(document.getElementById('outReqQty').value);
+        const issuedQty = Number(document.getElementById('outIssuedQty').value);
+        if (!p) return;
+        if (issuedQty > Number(p.stock)) {
+          showToast(`สต๊อกไม่พอ! "${p.name}" คงเหลือ ${p.stock} ${p.unit} แต่ต้องการเบิก ${issuedQty} ${p.unit}`, 'error', `สต๊อกไม่พอสำหรับเบิก ${p.name} (คงเหลือ ${p.stock}, ขอเบิก ${issuedQty})`);
+          return;
+        }
+        p.stock = Number(p.stock) - issuedQty;
+        const totalCost = issuedQty * Number(p.buyPrice || 0);
+        const tx = {
+          id: 'TX-' + Date.now(),
+          type: 'OUT',
+          date: document.getElementById('outDate').value,
+          docNo: document.getElementById('outDocNo').value,
+          productName: p.name,
+          sku: p.sku || '',
+          reqQty,
+          qty: issuedQty,
+          unit: p.unit,
+          unitCost: p.buyPrice,
+          totalValue: totalCost,
+          remaining: p.stock,
+          location: document.getElementById('outLocation').value,
+          note: document.getElementById('outPurpose').value,
+          actor: document.getElementById('outRequester').value,
+          team: document.getElementById('outTeam').value,
+          approver: document.getElementById('outApprover').value
+        };
+        state.transactions.unshift(tx);
+        saveState();
+        addAudit(`เบิกวัสดุ: ${p.name} (-${issuedQty} ${p.unit}) โดย ${tx.actor}`);
+        await syncToAppsScript('addTxOut', {
+          date: tx.date, docNo: tx.docNo, sku: tx.sku, productName: tx.productName,
+          unitCost: tx.unitCost, unit: tx.unit, reqQty: tx.reqQty, issuedQty: tx.qty,
+          totalCost: tx.totalValue, remaining: tx.remaining, location: tx.location,
+          purpose: tx.note, requester: tx.actor, team: tx.team, approver: tx.approver
+        });
+        e.target.reset();
+        document.getElementById('outDate').value = today;
+        document.getElementById('outDocNo').value = 'REQ-' + today.replace(/-/g, '').slice(2) + '-' + String(state.transactions.length + 1).padStart(3, '0');
+        renderAll();
+        showToast('บันทึกการเบิกจ่ายวัสดุเรียบร้อยแล้ว!');
+      });
+
+      document.getElementById('formStockIn').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const p = state.products.find(x => x.id === document.getElementById('inProduct').value);
+        if (!p) return;
+        const price = Number(document.getElementById('inPrice').value);
+        const qty = Number(document.getElementById('inQty').value);
+        const otherCost = Number(document.getElementById('inOtherCost').value || 0);
+        const totalValue = price * qty + otherCost;
+        p.stock = Number(p.stock) + qty;
+        p.buyPrice = price;
+        const tx = {
+          id: 'TX-' + Date.now(),
+          type: 'IN',
+          date: document.getElementById('inDate').value,
+          docNo: 'PO-' + Date.now().toString().slice(-6),
+          productName: p.name,
+          sku: p.sku || '',
+          qty,
+          unit: p.unit,
+          unitCost: price,
+          totalValue,
+          actor: 'คลังสินค้า',
+          team: 'รับเข้าสต๊อก',
+          note: document.getElementById('inNote').value
+        };
+        state.transactions.unshift(tx);
+        saveState();
+        addAudit(`รับเข้าสต๊อก: ${p.name} (+${qty} ${p.unit})`);
+        await syncToAppsScript('addTxIn', {
+          date: tx.date, productName: tx.productName, price, unit: tx.unit,
+          qty, otherCost, totalValue, note: tx.note
+        });
+        e.target.reset();
+        document.getElementById('inDate').value = today;
+        document.getElementById('inPrice').dataset.touched = '';
+        renderAll();
+        showToast('บันทึกรับเข้าสต๊อกเรียบร้อยแล้ว!');
+      });
+
+      document.getElementById('btnAdminAccess').addEventListener('click', () => switchTab('admin'));
+      document.getElementById('btnCancelPin').addEventListener('click', () => document.getElementById('pinModal').classList.add('hidden'));
+      document.getElementById('formPin').addEventListener('submit', (e) => {
+        e.preventDefault();
+        if (document.getElementById('pinInput').value === state.config.adminPin) {
+          state.isAdmin = true;
+          document.getElementById('pinModal').classList.add('hidden');
+          document.getElementById('adminLockIcon').setAttribute('data-lucide', 'unlock');
+          document.getElementById('adminBtnLabel').textContent = 'ระบบหลังบ้าน (เปิด)';
+          addAudit('ผู้ดูแลระบบเข้าสู่โหมดหลังบ้าน');
+          switchTab('admin');
+        } else {
+          document.getElementById('pinError').classList.remove('hidden');
+        }
+      });
+      document.getElementById('btnLockAdmin').addEventListener('click', () => {
+        state.isAdmin = false;
+        document.getElementById('adminLockIcon').setAttribute('data-lucide', 'shield-check');
+        document.getElementById('adminBtnLabel').textContent = 'เข้าสู่ระบบหลังบ้าน';
+        switchTab('dashboard');
+      });
+
+      document.getElementById('formAdminConfig').addEventListener('submit', (e) => {
+        e.preventDefault();
+        state.config.scriptUrl = document.getElementById('cfgScriptUrl').value.trim();
+        state.config.geminiKey = document.getElementById('cfgGeminiKey').value.trim();
+        const newPin = document.getElementById('cfgAdminPin').value.trim();
+        if (newPin) state.config.adminPin = newPin;
+        document.getElementById('cfgAdminPin').value = '';
+        saveState();
+        updateSyncBadge();
+        addAudit('อัปเดตการตั้งค่าการเชื่อมต่อและความปลอดภัย');
+        showToast('บันทึกการตั้งค่าหลังบ้านเรียบร้อยแล้ว!');
+      });
+
+      document.getElementById('formAdminProduct').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const orig = document.getElementById('admProdOriginal').value;
+        const payload = {
+          name: document.getElementById('admProdName').value.trim(),
+          category: document.getElementById('admProdCat').value.trim(),
+          sku: document.getElementById('admProdSku').value.trim() || '-',
+          buyPrice: Number(document.getElementById('admProdBuy').value),
+          unit: document.getElementById('admProdUnit').value.trim(),
+          minQty: Number(document.getElementById('admProdMin').value),
+          stock: Number(document.getElementById('admProdStock').value)
+        };
+        if (orig) {
+          const idx = state.products.findIndex(x => x.name === orig);
+          if (idx > -1) state.products[idx] = { ...state.products[idx], ...payload };
+          await syncToAppsScript('updateProduct', { ...payload, originalName: orig });
+          addAudit(`แก้ไขสินค้า: ${payload.name}`);
+        } else {
+          state.products.push({ id: 'P-' + Date.now(), ...payload });
+          await syncToAppsScript('addProduct', payload);
+          addAudit(`เพิ่มสินค้าใหม่: ${payload.name}`);
+        }
+        e.target.reset();
+        document.getElementById('admProdOriginal').value = '';
+        document.getElementById('btnCancelEditProd').classList.add('hidden');
+        saveState();
+        renderAll();
+        showToast('บันทึกข้อมูลสินค้าสำเร็จ!');
+      });
+      document.getElementById('btnCancelEditProd').addEventListener('click', () => {
+        document.getElementById('formAdminProduct').reset();
+        document.getElementById('admProdOriginal').value = '';
+        document.getElementById('btnCancelEditProd').classList.add('hidden');
+      });
+
+      document.getElementById('formAdminEmp').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const emp = {
+          nickname: document.getElementById('empNick').value.trim(),
+          firstName: document.getElementById('empFirst').value.trim(),
+          lastName: document.getElementById('empLast').value.trim(),
+          team: document.getElementById('empTeam').value.trim()
+        };
+        emp.display = `${emp.nickname} : ${emp.firstName} ${emp.lastName}`.trim();
+        state.employees.push(emp);
+        saveState();
+        await syncToAppsScript('addEmployee', emp);
+        addAudit(`เพิ่มพนักงาน: ${emp.display}`);
+        e.target.reset();
+        renderAll();
+        showToast('เพิ่มรายชื่อพนักงานสำเร็จ!');
+      });
+
+      document.getElementById('btnResetDemo').addEventListener('click', () => {
+        try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+        state.products = JSON.parse(JSON.stringify(DEFAULT_PRODUCTS));
+        state.employees = JSON.parse(JSON.stringify(DEFAULT_EMPLOYEES));
+        state.transactions = JSON.parse(JSON.stringify(DEFAULT_TRANSACTIONS));
+        addAudit('รีเซ็ตข้อมูลกลับเป็นค่าเริ่มต้น');
+        renderAll();
+        showToast('รีเซ็ตข้อมูลเรียบร้อยแล้ว');
+      });
+
+      document.getElementById('btnExportCsv').addEventListener('click', () => {
+        const rows = [['วันที่', 'ประเภท', 'เลขที่เอกสาร', 'สินค้า', 'จำนวน', 'หน่วย', 'มูลค่า', 'ผู้ทำรายการ', 'ทีม']];
+        state.transactions.forEach(t => rows.push([t.date, t.type, t.docNo || '', t.productName, t.qty, t.unit, t.totalValue, t.actor, t.team || '']));
+        const csv = '\uFEFF' + rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'thipakorn_stock_movements.csv';
+        a.click();
+      });
+
+      document.getElementById('btnSyncSheet').addEventListener('click', pullFromAppsScript);
+      document.getElementById('btnCloseSlip').addEventListener('click', () => document.getElementById('slipModal').classList.add('hidden'));
+      document.getElementById('btnOpenGemini').addEventListener('click', () => {
+        document.getElementById('geminiModal').classList.remove('hidden');
+        if (document.getElementById('geminiChatLog').children.length === 0) {
+          appendGeminiMsg('ai', 'สวัสดีครับ! ผมคือผู้ช่วย Gemini AI ประจำระบบสต๊อกสินค้า ธิพากร หากพบข้อผิดพลาดในการเบิกจ่าย การซิงค์ Google Sheet หรือต้องการคำแนะนำ ถามผมได้เลยครับ');
+        }
+      });
+      document.getElementById('btnCloseGemini').addEventListener('click', () => document.getElementById('geminiModal').classList.add('hidden'));
+      document.getElementById('formGeminiChat').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const inp = document.getElementById('geminiPromptInput');
+        const txt = inp.value.trim();
+        if (!txt) return;
+        inp.value = '';
+        handleGeminiQuery(txt);
+      });
+
+      renderAll();
+    });
+  </script>
+</body>
+</html>
