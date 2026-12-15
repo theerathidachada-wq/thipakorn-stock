@@ -447,6 +447,9 @@
             <button type="submit" class="liquid-btn-primary liquid-btn w-full py-2 rounded-full text-xs font-semibold">
               บันทึกการตั้งค่าหลังบ้าน
             </button>
+            <button type="button" id="btnCopyShareLink" class="liquid-btn w-full py-2 rounded-full text-xs font-semibold text-sky-700 flex items-center justify-center gap-1.5">
+              <i data-lucide="share-2" class="w-3.5 h-3.5"></i> คัดลอกลิงก์พร้อมใช้งาน (ส่งให้พนักงาน)
+            </button>
           </form>
         </div>
 
@@ -618,13 +621,15 @@
       { id: 'TX-5', type: 'OUT', date: '2026-12-15', docNo: 'REQ-202612-004', productName: 'หลอดไฟ E14', sku: '-', qty: 1, reqQty: 1, unit: 'หลอด', unitCost: 75, totalValue: 75, remaining: 4, actor: 'แบงค์ : สุพจน์', team: 'โฟร์แมน', approver: 'โอ๊ต : ชลวัช ขำสดี', location: 'บ้านตัวอย่าง', note: 'เปลี่ยนหลอดไฟ' }
     ];
 
+    // วางลิงก์ Web App URL (/exec) ของ Google Apps Script ตรงนี้หากต้องการให้ทุกคนเปิดลิงก์หลักแล้วเชื่อมชีตทันที
+    const DEFAULT_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycby-0_dpF4g0j2ibLJ3kpIGJ-004qVOM1Y7qz66IXg5NL9o-GFh-NNEAW7r-PiIfhqu6/exec';
     const STORAGE_KEY = 'thipakorn_stock_v2';
     let state = {
       products: JSON.parse(JSON.stringify(DEFAULT_PRODUCTS)),
       employees: JSON.parse(JSON.stringify(DEFAULT_EMPLOYEES)),
       transactions: JSON.parse(JSON.stringify(DEFAULT_TRANSACTIONS)),
       auditLogs: ['[ระบบ] เริ่มต้นระบบจัดการสต๊อกสินค้า ธิพากร'],
-      config: { scriptUrl: '', geminiKey: '', adminPin: '1234' },
+      config: { scriptUrl: DEFAULT_SCRIPT_URL, geminiKey: '', adminPin: '1234' },
       isAdmin: false,
       lastError: ''
     };
@@ -1038,13 +1043,13 @@
       }
     }
 
-    async function pullFromAppsScript() {
+    async function pullFromAppsScript(silent = false) {
       if (!state.config.scriptUrl) {
-        showToast('กรุณาใส่ Google Apps Script URL ในระบบหลังบ้านก่อนซิงค์', 'error', 'ยังไม่ได้ตั้งค่า Apps Script URL');
+        if (!silent) showToast('กรุณาใส่ Google Apps Script URL ในระบบหลังบ้านก่อนซิงค์', 'error', 'ยังไม่ได้ตั้งค่า Apps Script URL');
         return;
       }
       try {
-        showToast('กำลังซิงค์ข้อมูลจาก Google Sheet...');
+        if (!silent) showToast('กำลังซิงค์ข้อมูลจาก Google Sheet...');
         const res = await fetch(state.config.scriptUrl + '?action=getAll');
         const json = await res.json();
         if (json.status === 'ok' && Array.isArray(json.products)) {
@@ -1056,7 +1061,7 @@
           saveState();
           renderAll();
           addAudit('ซิงค์ข้อมูลจาก Google Sheet สำเร็จ');
-          showToast('ซิงค์ข้อมูลจาก Google Sheet สำเร็จ!');
+          if (!silent) showToast('ซิงค์ข้อมูลจาก Google Sheet สำเร็จ!');
         } else {
           throw new Error(json.message || 'รูปแบบข้อมูลไม่ถูกต้อง');
         }
@@ -1117,6 +1122,18 @@
 
     document.addEventListener('DOMContentLoaded', () => {
       loadState();
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const apiParam = params.get('api');
+        if (apiParam && apiParam.startsWith('https://')) {
+          state.config.scriptUrl = apiParam.trim();
+          saveState();
+          window.history.replaceState({}, '', window.location.pathname);
+        }
+      } catch (e) {}
+      if (!state.config.scriptUrl && DEFAULT_SCRIPT_URL) {
+        state.config.scriptUrl = DEFAULT_SCRIPT_URL;
+      }
       const today = new Date().toISOString().slice(0, 10);
       document.getElementById('outDate').value = today;
       document.getElementById('inDate').value = today;
@@ -1362,7 +1379,25 @@
         a.click();
       });
 
-      document.getElementById('btnSyncSheet').addEventListener('click', pullFromAppsScript);
+      document.getElementById('btnSyncSheet').addEventListener('click', () => pullFromAppsScript(false));
+      document.getElementById('btnCopyShareLink').addEventListener('click', async () => {
+        if (!state.config.scriptUrl) {
+          showToast('กรุณากรอกและบันทึก Apps Script URL ก่อนคัดลอกลิงก์', 'error');
+          return;
+        }
+        const shareUrl = window.location.origin + window.location.pathname + '?api=' + encodeURIComponent(state.config.scriptUrl);
+        try {
+          await navigator.clipboard.writeText(shareUrl);
+        } catch (e) {
+          const ta = document.createElement('textarea');
+          ta.value = shareUrl;
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          ta.remove();
+        }
+        showToast('คัดลอกลิงก์พร้อมใช้งานแล้ว! ส่งให้พนักงานเปิดใช้งานได้ทันที');
+      });
       document.getElementById('btnCloseSlip').addEventListener('click', () => document.getElementById('slipModal').classList.add('hidden'));
       document.getElementById('btnOpenGemini').addEventListener('click', () => {
         document.getElementById('geminiModal').classList.remove('hidden');
@@ -1381,6 +1416,9 @@
       });
 
       renderAll();
+      if (state.config.scriptUrl) {
+        pullFromAppsScript(true);
+      }
     });
   </script>
 </body>
