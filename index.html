@@ -472,7 +472,7 @@
               <input id="cfgGeminiKey" type="password" class="glass-input w-full px-3 py-2 rounded-xl text-xs font-mono" placeholder="AIzaSy..." />
             </div>
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">เปลี่ยนรหัส PIN ผู้ดูแลระบบ (เริ่มต้น: 1234)</label>
+              <label class="block text-xs font-medium text-slate-600 mb-1">เปลี่ยนรหัส PIN ผู้ดูแลระบบ (ห้ามใช้รหัสเริ่มต้น 1234)</label>
               <input id="cfgAdminPin" type="password" maxlength="8" class="glass-input w-full px-3 py-2 rounded-xl text-xs" placeholder="ใส่รหัส PIN ใหม่หากต้องการเปลี่ยน" />
             </div>
             <button type="submit" class="liquid-btn-primary liquid-btn w-full py-2 rounded-full text-xs font-semibold">
@@ -589,15 +589,34 @@
       </div>
       <div>
         <h3 class="text-base font-bold text-slate-800">เข้าสู่ระบบหลังบ้าน</h3>
-        <p class="text-xs text-slate-500 mt-1">กรุณากรอกรหัส PIN ของผู้สร้างระบบ (ค่าเริ่มต้น: 1234)</p>
+        <p id="pinModalSubtitle" class="text-xs text-slate-500 mt-1">เฉพาะผู้ดูแลระบบเท่านั้น กรุณากรอกรหัส PIN</p>
       </div>
       <form id="formPin" class="space-y-3">
         <input id="pinInput" type="password" maxlength="8" required class="glass-input w-full px-4 py-2 rounded-full text-center text-base tracking-widest font-bold" placeholder="••••" />
-        <div id="pinError" class="text-xs text-rose-600 hidden">รหัส PIN ไม่ถูกต้อง กรุณาลองใหม่</div>
+        <div id="pinError" class="text-xs text-rose-600 hidden">รหัส PIN ไม่ถูกต้อง เฉพาะผู้ดูแลระบบเท่านั้นที่เข้าใช้งานได้</div>
         <div class="flex gap-2">
           <button type="button" id="btnCancelPin" class="liquid-btn flex-1 py-2 rounded-full text-xs text-slate-600">ยกเลิก</button>
-          <button type="submit" class="liquid-btn-primary liquid-btn flex-1 py-2 rounded-full text-xs font-semibold">ยืนยัน</button>
+          <button type="submit" id="btnSubmitPin" class="liquid-btn-primary liquid-btn flex-1 py-2 rounded-full text-xs font-semibold">ยืนยัน</button>
         </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Force Set New Admin PIN Modal (First-Time Setup) -->
+  <div id="forcePinModal" class="hidden fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-sm flex items-center justify-center p-4 no-print">
+    <div class="liquid-card w-full max-w-sm rounded-3xl p-6 space-y-4 text-center">
+      <div class="w-11 h-11 rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center mx-auto">
+        <i data-lucide="shield-alert" class="w-5 h-5"></i>
+      </div>
+      <div>
+        <h3 class="text-base font-bold text-slate-800">ตั้งรหัส PIN ผู้ดูแลระบบใหม่</h3>
+        <p class="text-xs text-slate-500 mt-1">เพื่อความปลอดภัย กรุณาตั้งรหัส PIN ส่วนตัว (อย่างน้อย 4 หลัก) หลังจากตั้งแล้วจะไม่สามารถใช้รหัสเริ่มต้นได้อีก</p>
+      </div>
+      <form id="formForcePin" class="space-y-3">
+        <input id="forceNewPin" type="password" minlength="4" maxlength="8" required class="glass-input w-full px-4 py-2 rounded-full text-center text-base tracking-widest font-bold" placeholder="รหัส PIN ใหม่" />
+        <input id="forceConfirmPin" type="password" minlength="4" maxlength="8" required class="glass-input w-full px-4 py-2 rounded-full text-center text-base tracking-widest font-bold" placeholder="ยืนยันรหัส PIN ใหม่" />
+        <div id="forcePinError" class="text-xs text-rose-600 hidden"></div>
+        <button type="submit" id="btnSaveForcePin" class="liquid-btn-primary liquid-btn w-full py-2.5 rounded-full text-xs font-semibold">บันทึกรหัส PIN และปิดรหัสเริ่มต้น</button>
       </form>
     </div>
   </div>
@@ -660,7 +679,9 @@
       employees: JSON.parse(JSON.stringify(DEFAULT_EMPLOYEES)),
       transactions: JSON.parse(JSON.stringify(DEFAULT_TRANSACTIONS)),
       auditLogs: ['[ระบบ] เริ่มต้นระบบจัดการสต๊อกสินค้า ธิพากร'],
-      config: { scriptUrl: DEFAULT_SCRIPT_URL, geminiKey: '', adminPin: '1234' },
+      config: { scriptUrl: DEFAULT_SCRIPT_URL, geminiKey: '' },
+      pinConfigured: false,
+      sessionAdminPin: '',
       isAdmin: false,
       lastError: ''
     };
@@ -674,7 +695,7 @@
           employees: state.employees,
           transactions: state.transactions,
           auditLogs: state.auditLogs.slice(0, 60),
-          config: state.config
+          config: { scriptUrl: state.config.scriptUrl, geminiKey: state.config.geminiKey }
         }));
       } catch (e) {}
     }
@@ -1261,6 +1282,7 @@
           }
           if (Array.isArray(json.employees) && json.employees.length > 0) state.employees = json.employees;
           if (Array.isArray(json.transactions)) state.transactions = json.transactions;
+          if (typeof json.pinConfigured === 'boolean') state.pinConfigured = json.pinConfigured;
           saveState();
           renderAll();
           addAudit('ซิงค์ข้อมูลจาก Google Sheet สำเร็จ');
@@ -1484,32 +1506,126 @@
 
       document.getElementById('btnAdminAccess').addEventListener('click', () => switchTab('admin'));
       document.getElementById('btnCancelPin').addEventListener('click', () => document.getElementById('pinModal').classList.add('hidden'));
-      document.getElementById('formPin').addEventListener('submit', (e) => {
+      document.getElementById('formPin').addEventListener('submit', async (e) => {
         e.preventDefault();
-        if (document.getElementById('pinInput').value === state.config.adminPin) {
-          state.isAdmin = true;
-          document.getElementById('pinModal').classList.add('hidden');
-          document.getElementById('adminLockIcon').setAttribute('data-lucide', 'unlock');
-          document.getElementById('adminBtnLabel').textContent = 'ระบบหลังบ้าน (เปิด)';
-          addAudit('ผู้ดูแลระบบเข้าสู่โหมดหลังบ้าน');
-          switchTab('admin');
-        } else {
-          document.getElementById('pinError').classList.remove('hidden');
+        const pin = document.getElementById('pinInput').value.trim();
+        const errEl = document.getElementById('pinError');
+        const submitBtn = document.getElementById('btnSubmitPin');
+        errEl.classList.add('hidden');
+
+        if (!state.config.scriptUrl) {
+          errEl.textContent = 'กรุณาเชื่อมต่อ Google Apps Script URL เพื่อยืนยันตัวตนผู้ดูแลระบบ';
+          errEl.classList.remove('hidden');
+          return;
+        }
+
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'กำลังตรวจสอบ...';
+        try {
+          const res = await fetch(state.config.scriptUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({ action: 'verifyAdminPin', data: { pin } })
+          });
+          const data = await res.json();
+          if (data.status === 'ok' && data.valid) {
+            state.isAdmin = true;
+            state.sessionAdminPin = pin;
+            state.pinConfigured = Boolean(data.pinConfigured);
+            document.getElementById('pinModal').classList.add('hidden');
+            document.getElementById('adminLockIcon').setAttribute('data-lucide', 'unlock');
+            document.getElementById('adminBtnLabel').textContent = 'ระบบหลังบ้าน (เปิด)';
+            addAudit('ผู้ดูแลระบบเข้าสู่โหมดหลังบ้าน');
+            switchTab('admin');
+            if (data.requirePinChange) {
+              document.getElementById('forcePinError').classList.add('hidden');
+              document.getElementById('forceNewPin').value = '';
+              document.getElementById('forceConfirmPin').value = '';
+              document.getElementById('forcePinModal').classList.remove('hidden');
+            }
+          } else {
+            errEl.textContent = data.message || 'รหัส PIN ไม่ถูกต้อง เฉพาะผู้ดูแลระบบเท่านั้นที่เข้าใช้งานได้';
+            errEl.classList.remove('hidden');
+          }
+        } catch (err) {
+          errEl.textContent = 'ไม่สามารถตรวจสอบรหัส PIN กับเซิร์ฟเวอร์ได้ กรุณาลองใหม่';
+          errEl.classList.remove('hidden');
+        } finally {
+          submitBtn.disabled = false;
+          submitBtn.textContent = 'ยืนยัน';
         }
       });
+
+      document.getElementById('formForcePin').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const p1 = document.getElementById('forceNewPin').value.trim();
+        const p2 = document.getElementById('forceConfirmPin').value.trim();
+        const errEl = document.getElementById('forcePinError');
+        errEl.classList.add('hidden');
+
+        if (p1.length < 4) {
+          errEl.textContent = 'รหัส PIN ต้องมีอย่างน้อย 4 ตัวอักษร';
+          errEl.classList.remove('hidden');
+          return;
+        }
+        if (p1 === '1234') {
+          errEl.textContent = 'ไม่สามารถใช้รหัสเริ่มต้น (1234) ได้ กรุณาตั้งรหัสใหม่';
+          errEl.classList.remove('hidden');
+          return;
+        }
+        if (p1 !== p2) {
+          errEl.textContent = 'รหัส PIN ทั้งสองช่องไม่ตรงกัน';
+          errEl.classList.remove('hidden');
+          return;
+        }
+
+        const btn = document.getElementById('btnSaveForcePin');
+        btn.disabled = true;
+        btn.textContent = 'กำลังบันทึก...';
+        try {
+          const res = await syncToAppsScript('changeAdminPin', { currentPin: state.sessionAdminPin || '1234', newPin: p1 });
+          if (res.status === 'ok') {
+            state.sessionAdminPin = p1;
+            state.pinConfigured = true;
+            document.getElementById('forcePinModal').classList.add('hidden');
+            addAudit('ตั้งค่ารหัส PIN ผู้ดูแลระบบใหม่ (ปิดใช้งานรหัสเริ่มต้นถาวร)');
+            showToast('ตั้งรหัส PIN ส่วนตัวสำเร็จ! รหัสเริ่มต้นถูกปิดใช้งานถาวรแล้ว');
+          } else {
+            errEl.textContent = res.message || 'ไม่สามารถบันทึกรหัส PIN ได้';
+            errEl.classList.remove('hidden');
+          }
+        } finally {
+          btn.disabled = false;
+          btn.textContent = 'บันทึกรหัส PIN และปิดรหัสเริ่มต้น';
+        }
+      });
+
       document.getElementById('btnLockAdmin').addEventListener('click', () => {
         state.isAdmin = false;
+        state.sessionAdminPin = '';
         document.getElementById('adminLockIcon').setAttribute('data-lucide', 'shield-check');
         document.getElementById('adminBtnLabel').textContent = 'เข้าสู่ระบบหลังบ้าน';
         switchTab('dashboard');
       });
 
-      document.getElementById('formAdminConfig').addEventListener('submit', (e) => {
+      document.getElementById('formAdminConfig').addEventListener('submit', async (e) => {
         e.preventDefault();
         state.config.scriptUrl = document.getElementById('cfgScriptUrl').value.trim();
         state.config.geminiKey = document.getElementById('cfgGeminiKey').value.trim();
         const newPin = document.getElementById('cfgAdminPin').value.trim();
-        if (newPin) state.config.adminPin = newPin;
+        if (newPin) {
+          if (newPin.length < 4 || newPin === '1234') {
+            showToast('รหัส PIN ใหม่ต้องมีอย่างน้อย 4 ตัว และห้ามใช้รหัสเริ่มต้น 1234', 'error');
+            return;
+          }
+          const res = await syncToAppsScript('changeAdminPin', { currentPin: state.sessionAdminPin, newPin });
+          if (res.status !== 'ok') {
+            showToast(res.message || 'เปลี่ยนรหัส PIN ไม่สำเร็จ', 'error');
+            return;
+          }
+          state.sessionAdminPin = newPin;
+          state.pinConfigured = true;
+        }
         document.getElementById('cfgAdminPin').value = '';
         saveState();
         updateSyncBadge();
