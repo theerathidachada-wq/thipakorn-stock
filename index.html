@@ -997,9 +997,10 @@
         const json = await res.json();
         if (json.status === 'ok' && Array.isArray(json.products)) {
           if (json.products.length > 0) {
-            state.products = json.products.map((p, idx) => ({ ...p, id: 'GS-' + idx, stock: state.products[idx]?.stock ?? 10 }));
+            state.products = json.products.map((p, idx) => ({ ...p, id: 'GS-' + idx, stock: Number(p.stock ?? 0) }));
           }
           if (Array.isArray(json.employees) && json.employees.length > 0) state.employees = json.employees;
+          if (Array.isArray(json.transactions)) state.transactions = json.transactions;
           saveState();
           renderAll();
           addAudit('ซิงค์ข้อมูลจาก Google Sheet สำเร็จ');
