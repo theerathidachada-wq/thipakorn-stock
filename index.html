@@ -905,6 +905,33 @@
       updateStockOutPreview();
       updateStockInPreview();
       syncTeamFromRequester();
+      updateDocNoField();
+    }
+
+    function generateNextDocNo(dateStr) {
+      const d = (dateStr && /^\d{4}-\d{2}-\d{2}$/.test(dateStr)) ? dateStr : new Date().toISOString().slice(0, 10);
+      const [year, month] = d.split('-');
+      const prefix = `RE${year}/${month}-`;
+      const pattern = new RegExp(`^R[EB]${year}/${month}-(\\d+)$`, 'i');
+      let maxSeq = 0;
+      state.transactions.forEach(tx => {
+        if (tx.type === 'OUT' && tx.docNo) {
+          const m = String(tx.docNo).trim().match(pattern);
+          if (m) {
+            const n = parseInt(m[1], 10);
+            if (n > maxSeq) maxSeq = n;
+          }
+        }
+      });
+      return prefix + String(maxSeq + 1).padStart(3, '0');
+    }
+
+    function updateDocNoField() {
+      const dateEl = document.getElementById('outDate');
+      const docEl = document.getElementById('outDocNo');
+      if (dateEl && docEl) {
+        docEl.value = generateNextDocNo(dateEl.value);
+      }
     }
 
     function syncTeamFromRequester() {
@@ -1137,7 +1164,8 @@
       const today = new Date().toISOString().slice(0, 10);
       document.getElementById('outDate').value = today;
       document.getElementById('inDate').value = today;
-      document.getElementById('outDocNo').value = 'REQ-' + today.replace(/-/g, '').slice(2) + '-' + String(state.transactions.length + 1).padStart(3, '0');
+      updateDocNoField();
+      document.getElementById('outDate').addEventListener('change', updateDocNoField);
 
       document.querySelectorAll('.nav-tab').forEach(btn => {
         btn.addEventListener('click', () => switchTab(btn.dataset.tab));
@@ -1226,7 +1254,6 @@
         });
         e.target.reset();
         document.getElementById('outDate').value = today;
-        document.getElementById('outDocNo').value = 'REQ-' + today.replace(/-/g, '').slice(2) + '-' + String(state.transactions.length + 1).padStart(3, '0');
         renderAll();
         showToast('บันทึกการเบิกจ่ายวัสดุเรียบร้อยแล้ว!');
       });
