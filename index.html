@@ -104,8 +104,24 @@
     <!-- Top Header Bar -->
     <header class="flex flex-wrap items-center justify-between gap-3 no-print">
       <div class="flex items-center gap-3">
-        <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-sky-400 to-sky-500 flex items-center justify-center text-white shadow-md shadow-sky-400/30">
-          <i data-lucide="boxes" class="w-5 h-5"></i>
+        <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-slate-800 via-sky-900 to-sky-600 p-0.5 shadow-lg shadow-sky-500/25 border border-white/80 shrink-0">
+          <div class="w-full h-full rounded-[14px] bg-gradient-to-b from-slate-900/95 via-sky-950/90 to-sky-800/90 flex flex-col items-center justify-center relative overflow-hidden">
+            <div class="absolute inset-0 bg-[radial-gradient(circle_at_30%_20%,rgba(186,230,253,0.35),transparent_60%)]"></div>
+            <svg viewBox="0 0 64 40" class="w-9 h-6 relative z-10 drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)]" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <linearGradient id="tpkMetal" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#f8fafc"/>
+                  <stop offset="42%" stop-color="#bae6fd"/>
+                  <stop offset="65%" stop-color="#e2e8f0"/>
+                  <stop offset="100%" stop-color="#38bdf8"/>
+                </linearGradient>
+              </defs>
+              <path d="M4 7 H24 L21 13 H16 L12 33 H6 L10 13 H2 Z" fill="url(#tpkMetal)" stroke="#ffffff" stroke-width="0.6"/>
+              <path d="M25 7 H38 C43 7 46 10 45 15 C44 21 40 24 34 24 H28 L26 33 H20 Z M29 18 H34 C37 18 39 17 39 14.5 C39.5 12.5 38 12 35 12 H30 Z" fill="url(#tpkMetal)" stroke="#ffffff" stroke-width="0.6"/>
+              <path d="M47 7 H53 L50 18 L59 7 H64 L54 19 L61 33 H55 L49 21 L47 33 H41 Z" fill="url(#tpkMetal)" stroke="#ffffff" stroke-width="0.6"/>
+            </svg>
+            <span class="text-[6.5px] font-bold tracking-[0.14em] text-sky-200 leading-none relative z-10 -mt-0.5">THIPAKORN</span>
+          </div>
         </div>
         <div>
           <div class="flex flex-wrap items-center gap-2">
@@ -324,17 +340,27 @@
             <input id="outPurpose" type="text" required class="glass-input w-full px-3 py-2 rounded-xl text-xs" placeholder="เช่น งานก่อ-ฉาบ ผนังชั้น 1" />
           </div>
 
-          <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">ผู้แจ้งเบิก (ข้อมูลพนักงาน)</label>
-            <select id="outRequester" required class="glass-input w-full px-3 py-2 rounded-xl text-xs"></select>
+          <div class="relative">
+            <label class="block text-xs font-medium text-slate-600 mb-1">ผู้แจ้งเบิก (พิมพ์ค้นหาได้)</label>
+            <input type="hidden" id="outRequester" required />
+            <div class="relative">
+              <input id="outRequesterSearch" type="text" autocomplete="off" placeholder="พิมพ์ชื่อเล่น หรือชื่อพนักงาน..." class="glass-input w-full pl-3 pr-8 py-2 rounded-xl text-xs" />
+              <button type="button" id="btnClearOutReq" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-xs">✕</button>
+            </div>
+            <div id="outRequesterDropdown" class="hidden absolute z-30 left-0 right-0 mt-1 liquid-card rounded-xl shadow-xl max-h-56 overflow-y-auto divide-y divide-sky-100/70"></div>
           </div>
           <div>
             <label class="block text-xs font-medium text-slate-600 mb-1">ทีม</label>
             <input id="outTeam" type="text" required class="glass-input w-full px-3 py-2 rounded-xl text-xs" placeholder="ระบุทีม" />
           </div>
-          <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">ผู้สั่งจ่ายวัสดุ</label>
-            <select id="outApprover" required class="glass-input w-full px-3 py-2 rounded-xl text-xs"></select>
+          <div class="relative">
+            <label class="block text-xs font-medium text-slate-600 mb-1">ผู้สั่งจ่ายวัสดุ (พิมพ์ค้นหาได้)</label>
+            <input type="hidden" id="outApprover" required />
+            <div class="relative">
+              <input id="outApproverSearch" type="text" autocomplete="off" placeholder="พิมพ์ชื่อเล่น หรือชื่อพนักงาน..." class="glass-input w-full pl-3 pr-8 py-2 rounded-xl text-xs" />
+              <button type="button" id="btnClearOutApp" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-xs">✕</button>
+            </div>
+            <div id="outApproverDropdown" class="hidden absolute z-30 left-0 right-0 mt-1 liquid-card rounded-xl shadow-xl max-h-56 overflow-y-auto divide-y divide-sky-100/70"></div>
           </div>
 
           <div class="sm:col-span-2 lg:col-span-3 flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-sky-100">
@@ -388,7 +414,16 @@
             <label class="block text-xs font-medium text-slate-600 mb-1">ต้นทุนอื่นๆ (ค่าขนส่ง ฯลฯ)</label>
             <input id="inOtherCost" type="number" min="0" step="any" value="0" class="glass-input w-full px-3 py-2 rounded-xl text-xs" />
           </div>
-          <div>
+          <div class="relative">
+            <label class="block text-xs font-medium text-slate-600 mb-1">ผู้รับสินค้าเข้า (พิมพ์ค้นหาได้)</label>
+            <input type="hidden" id="inReceiver" />
+            <div class="relative">
+              <input id="inReceiverSearch" type="text" autocomplete="off" placeholder="พิมพ์ชื่อเล่น หรือชื่อพนักงาน..." class="glass-input w-full pl-3 pr-8 py-2 rounded-xl text-xs" />
+              <button type="button" id="btnClearInRec" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-xs">✕</button>
+            </div>
+            <div id="inReceiverDropdown" class="hidden absolute z-30 left-0 right-0 mt-1 liquid-card rounded-xl shadow-xl max-h-56 overflow-y-auto divide-y divide-sky-100/70"></div>
+          </div>
+          <div class="sm:col-span-2">
             <label class="block text-xs font-medium text-slate-600 mb-1">หมายเหตุ</label>
             <input id="inNote" type="text" class="glass-input w-full px-3 py-2 rounded-xl text-xs" placeholder="เช่น ใบกำกับภาษี / ร้านค้า" />
           </div>
@@ -1094,15 +1129,70 @@
         document.getElementById('inProductSearch').value = `${inP.name} (คงเหลือ: ${inP.stock} ${inP.unit})`;
       }
 
-      const empOpts = state.employees.map(e => `<option value="${escapeHtml(e.display)}" data-team="${escapeHtml(e.team)}">${escapeHtml(e.display)}</option>`).join('');
-      document.getElementById('outRequester').innerHTML = empOpts;
-      document.getElementById('outApprover').innerHTML = empOpts;
-      if (state.employees.length > 2) document.getElementById('outApprover').selectedIndex = 2;
+      if (state.employees.length > 0) {
+        const reqVal = document.getElementById('outRequester').value;
+        const reqEmp = state.employees.find(e => e.display === reqVal) || state.employees[0];
+        document.getElementById('outRequester').value = reqEmp.display;
+        document.getElementById('outRequesterSearch').value = reqEmp.display;
+        document.getElementById('outTeam').value = reqEmp.team || '';
+
+        const appVal = document.getElementById('outApprover').value;
+        const appEmp = state.employees.find(e => e.display === appVal) || state.employees[Math.min(2, state.employees.length - 1)];
+        document.getElementById('outApprover').value = appEmp.display;
+        document.getElementById('outApproverSearch').value = appEmp.display;
+
+        const recVal = document.getElementById('inReceiver').value;
+        const recEmp = state.employees.find(e => e.display === recVal) || state.employees[Math.min(2, state.employees.length - 1)];
+        document.getElementById('inReceiver').value = recEmp.display;
+        document.getElementById('inReceiverSearch').value = recEmp.display;
+      }
 
       updateStockOutPreview();
       updateStockInPreview();
-      syncTeamFromRequester();
       updateDocNoField();
+    }
+
+    function selectEmployeeFor(field, empDisplay) {
+      const emp = state.employees.find(e => e.display === empDisplay);
+      if (!emp) return;
+      if (field === 'req') {
+        document.getElementById('outRequester').value = emp.display;
+        document.getElementById('outRequesterSearch').value = emp.display;
+        document.getElementById('outTeam').value = emp.team || '';
+        document.getElementById('outRequesterDropdown').classList.add('hidden');
+      } else if (field === 'app') {
+        document.getElementById('outApprover').value = emp.display;
+        document.getElementById('outApproverSearch').value = emp.display;
+        document.getElementById('outApproverDropdown').classList.add('hidden');
+      } else if (field === 'rec') {
+        document.getElementById('inReceiver').value = emp.display;
+        document.getElementById('inReceiverSearch').value = emp.display;
+        document.getElementById('inReceiverDropdown').classList.add('hidden');
+      }
+    }
+
+    function renderEmployeeCombobox(field, query = '') {
+      const ddId = field === 'req' ? 'outRequesterDropdown' : field === 'app' ? 'outApproverDropdown' : 'inReceiverDropdown';
+      const dd = document.getElementById(ddId);
+      const q = query.trim().toLowerCase();
+      const matched = state.employees.filter(e =>
+        !q ||
+        (e.display || '').toLowerCase().includes(q) ||
+        (e.nickname || '').toLowerCase().includes(q) ||
+        (e.firstName || '').toLowerCase().includes(q) ||
+        (e.lastName || '').toLowerCase().includes(q) ||
+        (e.team || '').toLowerCase().includes(q)
+      );
+      if (matched.length === 0) {
+        dd.innerHTML = '<div class="px-3 py-3 text-xs text-slate-400 text-center">ไม่พบรายชื่อพนักงานที่ค้นหา</div>';
+      } else {
+        dd.innerHTML = matched.map(e => `
+          <button type="button" onclick="selectEmployeeFor('${field}', '${escapeHtml(e.display).replace(/'/g, "\'")}')" class="w-full text-left px-3 py-2 hover:bg-sky-50/90 transition-colors flex items-center justify-between gap-2 text-xs">
+            <span class="font-medium text-slate-800 truncate">${escapeHtml(e.display)}</span>
+            <span class="shrink-0 text-[10px] px-2 py-0.5 rounded-full bg-sky-100/80 text-sky-700">${escapeHtml(e.team || '-')}</span>
+          </button>
+        `).join('');
+      }
     }
 
     function generateNextDocNo(dateStr) {
@@ -1413,8 +1503,45 @@
         }
       });
 
+      [
+        { field: 'req', inp: 'outRequesterSearch', dd: 'outRequesterDropdown', clr: 'btnClearOutReq', hid: 'outRequester' },
+        { field: 'app', inp: 'outApproverSearch', dd: 'outApproverDropdown', clr: 'btnClearOutApp', hid: 'outApprover' },
+        { field: 'rec', inp: 'inReceiverSearch', dd: 'inReceiverDropdown', clr: 'btnClearInRec', hid: 'inReceiver' }
+      ].forEach(cfg => {
+        const inp = document.getElementById(cfg.inp);
+        const dd = document.getElementById(cfg.dd);
+        const clr = document.getElementById(cfg.clr);
+        inp.addEventListener('focus', () => {
+          inp.select();
+          renderEmployeeCombobox(cfg.field, '');
+          dd.classList.remove('hidden');
+        });
+        inp.addEventListener('input', () => {
+          renderEmployeeCombobox(cfg.field, inp.value);
+          dd.classList.remove('hidden');
+        });
+        clr.addEventListener('click', () => {
+          inp.value = '';
+          document.getElementById(cfg.hid).value = '';
+          if (cfg.field === 'req') document.getElementById('outTeam').value = '';
+          renderEmployeeCombobox(cfg.field, '');
+          dd.classList.remove('hidden');
+          inp.focus();
+        });
+      });
+      document.addEventListener('click', (e) => {
+        if (!e.target.closest('#outRequesterSearch') && !e.target.closest('#outRequesterDropdown') && !e.target.closest('#btnClearOutReq')) {
+          document.getElementById('outRequesterDropdown').classList.add('hidden');
+        }
+        if (!e.target.closest('#outApproverSearch') && !e.target.closest('#outApproverDropdown') && !e.target.closest('#btnClearOutApp')) {
+          document.getElementById('outApproverDropdown').classList.add('hidden');
+        }
+        if (!e.target.closest('#inReceiverSearch') && !e.target.closest('#inReceiverDropdown') && !e.target.closest('#btnClearInRec')) {
+          document.getElementById('inReceiverDropdown').classList.add('hidden');
+        }
+      });
+
       document.getElementById('outIssuedQty').addEventListener('input', updateStockOutPreview);
-      document.getElementById('outRequester').addEventListener('change', syncTeamFromRequester);
       document.getElementById('inPrice').addEventListener('input', (e) => { e.target.dataset.touched = '1'; updateStockInPreview(); });
       document.getElementById('inQty').addEventListener('input', updateStockInPreview);
       document.getElementById('inOtherCost').addEventListener('input', updateStockInPreview);
@@ -1475,6 +1602,9 @@
         const totalValue = price * qty + otherCost;
         p.stock = Number(p.stock) + qty;
         p.buyPrice = price;
+        const receiver = document.getElementById('inReceiver').value || 'คลังสินค้า';
+        const rawNote = document.getElementById('inNote').value.trim();
+        const noteWithReceiver = rawNote ? `${rawNote} (ผู้รับ: ${receiver})` : `ผู้รับ: ${receiver}`;
         const tx = {
           id: 'TX-' + Date.now(),
           type: 'IN',
@@ -1486,9 +1616,9 @@
           unit: p.unit,
           unitCost: price,
           totalValue,
-          actor: 'คลังสินค้า',
+          actor: receiver,
           team: 'รับเข้าสต๊อก',
-          note: document.getElementById('inNote').value
+          note: noteWithReceiver
         };
         state.transactions.unshift(tx);
         saveState();
