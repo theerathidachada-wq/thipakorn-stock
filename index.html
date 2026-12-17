@@ -90,6 +90,28 @@
       background: #ffffff;
     }
 
+    /* Custom thicker, mouse-friendly horizontal & vertical scrollbars */
+    ::-webkit-scrollbar {
+      width: 10px;
+      height: 10px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(224, 242, 254, 0.7);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(56, 189, 248, 0.55);
+      border-radius: 9999px;
+      border: 2px solid rgba(255, 255, 255, 0.75);
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(2, 132, 199, 0.8);
+    }
+    .scroll-bar-thick {
+      scrollbar-width: auto;
+      scrollbar-color: rgba(56, 189, 248, 0.65) rgba(224, 242, 254, 0.7);
+    }
+
     @media print {
       .no-print { display: none !important; }
       body { background: #fff !important; }
@@ -100,7 +122,7 @@
   <div class="ambient-orb orb-1"></div>
   <div class="ambient-orb orb-2"></div>
 
-  <div class="max-w-6xl mx-auto px-3 sm:px-6 py-4 pb-24 space-y-4">
+  <div class="w-full max-w-[1680px] mx-auto px-3 sm:px-5 lg:px-6 py-4 pb-24 space-y-4">
     <!-- Top Header Bar -->
     <header class="flex flex-wrap items-center justify-between gap-3 no-print">
       <div class="flex items-center gap-3">
@@ -224,7 +246,7 @@
               </select>
             </div>
           </div>
-          <div class="overflow-x-auto pb-1">
+          <div class="scroll-bar-thick overflow-x-auto pb-2.5">
             <div id="chartCanvasWrap" class="relative h-64 min-w-full">
               <canvas id="stockCompareChart"></canvas>
             </div>
@@ -264,20 +286,20 @@
         </div>
 
         <!-- Category Filter Pill Buttons -->
-        <div id="invCategoryPills" class="flex items-center gap-1.5 overflow-x-auto pb-1"></div>
+        <div id="invCategoryPills" class="scroll-bar-thick flex items-center gap-1.5 overflow-x-auto pb-2.5 pt-0.5"></div>
 
-        <div class="overflow-x-auto">
+        <div class="scroll-bar-thick overflow-x-auto pb-1">
           <table class="w-full text-left border-collapse text-xs">
             <thead>
-              <tr class="text-slate-500 border-b border-sky-100">
-                <th class="py-2.5 px-3 font-medium">รหัสสินค้า</th>
-                <th class="py-2.5 px-3 font-medium">ชื่อสินค้า</th>
-                <th class="py-2.5 px-3 font-medium text-right">คงเหลือ</th>
-                <th class="py-2.5 px-3 font-medium">หน่วย</th>
-                <th class="py-2.5 px-3 font-medium text-right">ขั้นต่ำ</th>
-                <th class="py-2.5 px-3 font-medium text-right">ราคาซื้อ</th>
-                <th class="py-2.5 px-3 font-medium">สถานะ</th>
-                <th id="thAdminEdit" class="py-2.5 px-3 font-medium text-center hidden">จัดการ</th>
+              <tr class="text-slate-500 border-b border-sky-100 bg-sky-50/40">
+                <th class="py-2.5 px-3 font-medium whitespace-nowrap">รหัสสินค้า</th>
+                <th class="py-2.5 px-3 font-medium whitespace-nowrap min-w-[260px]">ชื่อสินค้า</th>
+                <th class="py-2.5 px-3 font-medium text-right whitespace-nowrap">คงเหลือ</th>
+                <th class="py-2.5 px-3 font-medium whitespace-nowrap">หน่วย</th>
+                <th class="py-2.5 px-3 font-medium text-right whitespace-nowrap">ขั้นต่ำ</th>
+                <th class="py-2.5 px-3 font-medium text-right whitespace-nowrap">ราคาซื้อ</th>
+                <th class="py-2.5 px-3 font-medium text-center whitespace-nowrap">สถานะ</th>
+                <th id="thAdminEdit" class="py-2.5 px-3 font-medium text-center whitespace-nowrap hidden">จัดการ</th>
               </tr>
             </thead>
             <tbody id="inventoryTableBody" class="divide-y divide-sky-100/70"></tbody>
@@ -288,7 +310,7 @@
 
     <!-- TAB 2: STOCK OUT (💰 Transaction ขาย) -->
     <section id="tab-stockout" class="tab-panel hidden">
-      <div class="liquid-card rounded-2xl p-5 sm:p-6 max-w-4xl mx-auto">
+      <div class="liquid-card rounded-2xl p-5 sm:p-6 w-full max-w-6xl mx-auto">
         <div class="flex items-center justify-between mb-4 pb-3 border-b border-sky-100">
           <div>
             <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
@@ -377,7 +399,7 @@
 
     <!-- TAB 3: STOCK IN (💸 Transaction ซื้อ) -->
     <section id="tab-stockin" class="tab-panel hidden">
-      <div class="liquid-card rounded-2xl p-5 sm:p-6 max-w-3xl mx-auto">
+      <div class="liquid-card rounded-2xl p-5 sm:p-6 w-full max-w-5xl mx-auto">
         <div class="flex items-center justify-between mb-4 pb-3 border-b border-sky-100">
           <div>
             <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
@@ -457,18 +479,18 @@
       </div>
 
       <div class="liquid-card rounded-2xl overflow-hidden">
-        <div class="overflow-x-auto">
+        <div class="scroll-bar-thick overflow-x-auto pb-1">
           <table class="w-full text-left border-collapse text-xs">
             <thead>
               <tr class="bg-sky-50/80 text-slate-600 border-b border-sky-100">
-                <th class="py-3 px-4 font-medium">วันที่</th>
-                <th class="py-3 px-3 font-medium">ประเภท</th>
-                <th class="py-3 px-3 font-medium">เลขที่เอกสาร / หมายเหตุ</th>
-                <th class="py-3 px-3 font-medium">สินค้า</th>
-                <th class="py-3 px-3 font-medium text-right">จำนวน</th>
-                <th class="py-3 px-3 font-medium text-right">มูลค่า</th>
-                <th class="py-3 px-3 font-medium">ผู้ทำรายการ / ทีม</th>
-                <th class="py-3 px-4 font-medium text-center">ใบเบิก</th>
+                <th class="py-3 px-4 font-medium whitespace-nowrap">วันที่</th>
+                <th class="py-3 px-3 font-medium text-center whitespace-nowrap">ประเภท</th>
+                <th class="py-3 px-3 font-medium whitespace-nowrap">เลขที่เอกสาร / หมายเหตุ</th>
+                <th class="py-3 px-3 font-medium whitespace-nowrap min-w-[220px]">สินค้า</th>
+                <th class="py-3 px-3 font-medium text-right whitespace-nowrap">จำนวน</th>
+                <th class="py-3 px-3 font-medium text-right whitespace-nowrap">มูลค่า</th>
+                <th class="py-3 px-3 font-medium whitespace-nowrap">ผู้ทำรายการ / ทีม</th>
+                <th class="py-3 px-4 font-medium text-center whitespace-nowrap">ใบเบิก</th>
               </tr>
             </thead>
             <tbody id="historyTableBody" class="divide-y divide-sky-100/70"></tbody>
@@ -1056,21 +1078,21 @@
       tbody.innerHTML = filtered.map(p => {
         const low = isLowStock(p);
         const statusBadge = low
-          ? '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-rose-100 text-rose-600">ควรเติมทันที</span>'
-          : '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-emerald-100 text-emerald-700">ปกติ</span>';
+          ? '<span class="inline-flex items-center whitespace-nowrap px-2.5 py-1 rounded-full text-[11px] font-medium bg-rose-100 text-rose-600">ควรเติมทันที</span>'
+          : '<span class="inline-flex items-center whitespace-nowrap px-2.5 py-1 rounded-full text-[11px] font-medium bg-emerald-100 text-emerald-700">ปกติ</span>';
         return `
           <tr class="hover:bg-sky-50/40 transition-colors">
-            <td class="py-3 px-3 font-mono text-sky-600">${escapeHtml(p.sku || '-')}</td>
-            <td class="py-3 px-3">
-              <div class="font-medium text-slate-800">${escapeHtml(p.name)}</div>
-              <div class="text-[10px] text-slate-400">${escapeHtml(p.category || 'ทั่วไป')}</div>
+            <td class="py-2.5 px-3 font-mono text-sky-600 whitespace-nowrap">${escapeHtml(p.sku || '-')}</td>
+            <td class="py-2.5 px-3">
+              <div class="font-medium text-slate-800 leading-snug">${escapeHtml(p.name)}</div>
+              <div class="text-[10px] text-slate-400 whitespace-nowrap">${escapeHtml(p.category || 'ทั่วไป')}</div>
             </td>
-            <td class="py-3 px-3 text-right font-bold ${low ? 'text-rose-500' : 'text-slate-800'}">${Number(p.stock).toLocaleString()}</td>
-            <td class="py-3 px-3 text-slate-500">${escapeHtml(p.unit)}</td>
-            <td class="py-3 px-3 text-right text-sky-600">${Number(p.minQty).toLocaleString()}</td>
-            <td class="py-3 px-3 text-right text-slate-700">฿${Number(p.buyPrice || 0).toLocaleString()}</td>
-            <td class="py-3 px-3">${statusBadge}</td>
-            ${state.isAdmin ? `<td class="py-3 px-3 text-center"><button type="button" onclick="editProductAdmin('${p.id}')" class="liquid-btn px-2.5 py-1 rounded-full text-[11px] text-amber-700 font-medium">แก้ไข</button></td>` : ''}
+            <td class="py-2.5 px-3 text-right font-bold whitespace-nowrap ${low ? 'text-rose-500' : 'text-slate-800'}">${Number(p.stock).toLocaleString()}</td>
+            <td class="py-2.5 px-3 text-slate-500 whitespace-nowrap">${escapeHtml(p.unit)}</td>
+            <td class="py-2.5 px-3 text-right text-sky-600 whitespace-nowrap">${Number(p.minQty).toLocaleString()}</td>
+            <td class="py-2.5 px-3 text-right text-slate-700 whitespace-nowrap">฿${Number(p.buyPrice || 0).toLocaleString()}</td>
+            <td class="py-2.5 px-3 text-center whitespace-nowrap">${statusBadge}</td>
+            ${state.isAdmin ? `<td class="py-2.5 px-3 text-center whitespace-nowrap"><button type="button" onclick="editProductAdmin('${p.id}')" class="liquid-btn whitespace-nowrap px-2.5 py-1 rounded-full text-[11px] text-amber-700 font-medium">แก้ไข</button></td>` : ''}
           </tr>
         `;
       }).join('');
@@ -1264,15 +1286,15 @@
         const badge = isOut ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800';
         return `
           <tr class="hover:bg-sky-50/40">
-            <td class="py-3 px-4 text-slate-600">${escapeHtml(tx.date)}</td>
-            <td class="py-3 px-3"><span class="text-[11px] font-semibold px-2 py-0.5 rounded-full ${badge}">${isOut ? 'เบิกออก' : 'รับเข้า'}</span></td>
-            <td class="py-3 px-3 font-mono text-slate-700">${escapeHtml(tx.docNo || tx.note || '-')}</td>
-            <td class="py-3 px-3 font-medium text-slate-800">${escapeHtml(tx.productName)}</td>
-            <td class="py-3 px-3 text-right font-bold ${isOut ? 'text-rose-600' : 'text-emerald-600'}">${isOut ? '-' : '+'}${tx.qty} ${escapeHtml(tx.unit)}</td>
-            <td class="py-3 px-3 text-right">฿${Number(tx.totalValue || 0).toLocaleString()}</td>
-            <td class="py-3 px-3 text-slate-600">${escapeHtml(tx.actor)} (${escapeHtml(tx.team || '-')})</td>
-            <td class="py-3 px-4 text-center">
-              ${isOut ? `<button type="button" onclick="openSlip('${tx.id}')" class="liquid-btn px-2.5 py-1 rounded-full text-[11px] text-sky-700 font-medium">ใบเบิก</button>` : '-'}
+            <td class="py-2.5 px-4 text-slate-600 whitespace-nowrap">${escapeHtml(tx.date)}</td>
+            <td class="py-2.5 px-3 text-center whitespace-nowrap"><span class="inline-flex items-center whitespace-nowrap text-[11px] font-semibold px-2.5 py-0.5 rounded-full ${badge}">${isOut ? 'เบิกออก' : 'รับเข้า'}</span></td>
+            <td class="py-2.5 px-3 font-mono text-slate-700 whitespace-nowrap">${escapeHtml(tx.docNo || tx.note || '-')}</td>
+            <td class="py-2.5 px-3 font-medium text-slate-800">${escapeHtml(tx.productName)}</td>
+            <td class="py-2.5 px-3 text-right font-bold whitespace-nowrap ${isOut ? 'text-rose-600' : 'text-emerald-600'}">${isOut ? '-' : '+'}${tx.qty} ${escapeHtml(tx.unit)}</td>
+            <td class="py-2.5 px-3 text-right whitespace-nowrap">฿${Number(tx.totalValue || 0).toLocaleString()}</td>
+            <td class="py-2.5 px-3 text-slate-600 whitespace-nowrap">${escapeHtml(tx.actor)} (${escapeHtml(tx.team || '-')})</td>
+            <td class="py-2.5 px-4 text-center whitespace-nowrap">
+              ${isOut ? `<button type="button" onclick="openSlip('${tx.id}')" class="liquid-btn whitespace-nowrap px-2.5 py-1 rounded-full text-[11px] text-sky-700 font-medium">ใบเบิก</button>` : '-'}
             </td>
           </tr>
         `;
